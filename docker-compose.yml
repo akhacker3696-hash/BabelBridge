@@ -1,0 +1,45 @@
+# Local datastores only. The app runs on the host (bun run dev), not in compose.
+# Ports bind to 127.0.0.1 so nothing is exposed to the network (05-SECURITY C-21).
+#
+#   docker compose up -d
+#   docker compose ps
+
+name: babelbridge
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: babelbridge-postgres
+    environment:
+      POSTGRES_USER: babel
+      POSTGRES_PASSWORD: babel_local_only
+      POSTGRES_DB: babelbridge
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U babel -d babelbridge']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: babelbridge-redis
+    # No AOF: Redis holds caches, counters and coordination, and a fast local restart
+    # is more useful than durability (ADR-007).
+    command:
+      ['redis-server', '--requirepass', 'babel_local_only', '--appendonly', 'no']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'babel_local_only', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:

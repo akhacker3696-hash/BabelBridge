@@ -1,0 +1,125 @@
+// Postgres is the source of truth (ADR-007). Full rationale: docs/07-DATA-MODEL.md.
+//
+// P0 note: these models are the P1 schema, pulled forward because a truthful
+// /readyz probe needs a generated client and a real query. P1 adds services and
+// handlers on top; the schema itself does not change.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(uuid()) @db.Uuid
+  displayName String   @map("display_name") @db.VarChar(40)
+  language    String   @db.VarChar(10)
+  isGuest     Boolean  @default(true) @map("is_guest")
+  createdAt   DateTime @default(now()) @map("created_at")
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at")
+
+  // Accounts (ADR-018). Both null for a guest; set together on sign-up.
+  handle         String? @unique @db.VarChar(32)
+  passphraseHash String? @map("passphrase_hash") @db.VarChar(255)
+
+  memberships RoomMember[]
+  messages    Message[]
+  ownedRooms  Room[]
+  sessions    Session[]
+
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Room {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String    @db.VarChar(80)
+  code            String    @unique @db.VarChar(12)
+  defaultLanguage String    @map("default_language") @db.VarChar(10)
+  ownerId         String    @map("owner_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+  archivedAt      DateTime? @map("archived_at")
+
+  owner    User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members  RoomMember[]
+  messages Message[]
+
+  @@index([createdAt])
+  @@map("rooms")
+}
+
+model RoomMember {
+  roomId      String     @map("room_id") @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  role        MemberRole @default(member)
+  joinedAt    DateTime   @default(now()) @map("joined_at")
+  // Highest message `seq` this member has seen (Phase 6.7). Monotonic by contract.
+  lastReadSeq BigInt     @default(0) @map("last_read_seq")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId])
+  @@map("room_members")
+}
+
+enum MemberRole {
+  owner
+  member
+}
+
+model Message {
+  id                 String   @id @default(uuid()) @db.Uuid
+  roomId             String   @map("room_id") @db.Uuid
+  authorId           String   @map("author_id") @db.Uuid
+  clientId           String   @map("client_id") @db.Uuid
+  seq                BigInt
+  text               String   @db.Text
+  detectedSourceLang String?  @map("detected_source_lang") @db.VarChar(10)
+  metadata           Json     @default("{}")
+  createdAt          DateTime @default(now()) @map("created_at")
+  // The author replaced the text (Phase 6.4); null means never edited.
+  editedAt           DateTime? @map("edited_at")
+
+  room         Room                 @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author       User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  translations MessageTranslation[]
+
+  // Durability backstop for idempotency, even if the Redis key is lost (07 §3.1).
+  @@unique([authorId, clientId])
+  @@unique([roomId, seq])
+  @@index([roomId, seq(sort: Desc)])
+  @@map("messages")
+}
+
+// Revocable login sessions (ADR-018). A JWT carries `sid`; this row is the off switch.
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("sessions")
+}
+
+model MessageTranslation {
+  messageId  String   @map("message_id") @db.Uuid
+  targetLang String   @map("target_lang") @db.VarChar(10)
+  text       String   @db.Text
+  provider   String   @db.VarChar(16)
+  status     String   @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, targetLang])
+  @@map("message_translations")
+}

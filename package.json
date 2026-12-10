@@ -1,0 +1,39 @@
+{
+  "name": "babelbridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time chat where every message is translated into each reader's language.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "setup": "npm run shared:build && npm run db:generate",
+    "dev": "npm run setup && bun x concurrently -k -n server,web -c cyan,magenta \"npm --prefix apps/server run dev\" \"npm --prefix apps/web run dev\"",
+    "dev:server": "npm --prefix apps/server run dev",
+    "dev:web": "npm --prefix apps/web run dev",
+    "shared:build": "npm --prefix packages/shared run build",
+    "typecheck": "npm run setup && npm --prefix apps/server run typecheck && npm --prefix apps/web run typecheck",
+    "lint": "bun apps/server/scripts/lint.ts",
+    "test:unit": "npm run shared:build && npm --prefix apps/server run test",
+    "test:e2e": "playwright test",
+    "demo": "bash scripts/demo.sh",
+    "reset": "bash scripts/reset.sh",
+    "build": "npm run setup && npm --prefix apps/server run build && npm --prefix apps/web run build",
+    "db:migrate": "npm --prefix apps/server run db:migrate",
+    "db:generate": "npm --prefix apps/server run db:generate",
+    "db:studio": "npm --prefix apps/server run db:studio"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node@4.69.1"
+  }
+}

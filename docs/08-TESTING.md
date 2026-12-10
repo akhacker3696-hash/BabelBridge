@@ -1,0 +1,263 @@
+# 08 — Testing & QA
+
+**Principle:** tests exist to protect the four things that break in a realtime product —
+ordering, idempotency, authorization, and degradation. Everything else is optional under time
+pressure. A test that needs the internet is a flaky test and is not allowed in CI.
+
+---
+
+## 1. Test pyramid (and where we deliberately stop)
+
+| Layer | Tool | Count target | Runs in |
+|-------|------|-------------|---------|
+| Unit (pure logic, schemas) | Vitest | 40–60 | CI + pre-commit |
+| Service (DB + Redis, fake provider) | Vitest + docker compose | 15–25 | CI |
+| Contract (socket events, acks) | Vitest + `socket.io-client` against a real server | 8–12 | CI |
+| End-to-end golden path | Playwright | 1–2 | CI (headless) + manually before demo |
+| Load smoke | `autocannon`/custom script | 1 scenario | Manually at P5 |
+
+**Not worth it here:** visual regression, mutation testing, 90 % coverage gates. Coverage is a
+diagnostic, not a goal; a line covered by a test that asserts nothing is worse than uncovered code
+because it looks safe.
+
+---
+
+## 2. What must be tested (by requirement)
+
+| Test ID | Covers | Asserts |
+|---------|--------|---------|
+| T-AUTH-01 | FR-01 | Guest auth returns a token with `sub`, `exp` 24 h, valid signature |
+| T-AUTH-02 | FR-02 | Expired token ⇒ socket `connect_error` code `AUTH_EXPIRED` |
+| T-AUTH-03 | C-02 | `alg:none` token rejected |
+| T-AUTH-04 | FR-37 | Sign-up returns a non-guest session whose token reads `/api/me`; a used handle ⇒ 409 `HANDLE_TAKEN`; a 5-char passphrase ⇒ 400 |
+| T-AUTH-05 | FR-37, C-07 | Wrong passphrase and unknown handle both ⇒ 401 `AUTH_BAD_CREDENTIALS` |
+| T-AUTH-06 | FR-37 | Account creates a room, signs out, signs in fresh ⇒ the same room id is in `/api/me`; a `sid` token with no session checker is refused |
+| T-AUTH-07 | ADR-018 | Sign-out ⇒ every token of that user gets `SESSION_REVOKED`; a guest token still works |
+| T-AUTH-08 | FR-37 | Guest creates a room, claims ⇒ the new token sees that room and later sign-ins see it too; a used handle ⇒ 409; a second claim ⇒ 403 |
+| T-ROOM-01 | FR-05 | Code is 8 chars from the allowed alphabet, unique under 1 000 creates |
+| T-ROOM-02 | FR-06 | Unknown code ⇒ `ROOM_NOT_FOUND`, rate-limited caller ⇒ `RATE_LIMITED` |
+| T-ROOM-03 | FR-11 | Non-member `GET /rooms/:id/messages` ⇒ 403 |
+| T-ROOM-04 | FR-10 | Rotate code: old code fails, new code works |
+| T-MSG-01 | FR-14 | Order is by `seq`, ascending, across two concurrent senders |
+| T-MSG-02 | FR-15 | Same `clientId` twice ⇒ one row, one broadcast, `duplicate: true` |
+| T-MSG-03 | FR-13 | 2001 chars ⇒ `MESSAGE_TOO_LONG`; empty after trim ⇒ `MESSAGE_EMPTY` |
+| T-MSG-04 | FR-16 | PT author + JA reader ⇒ reader's payload has `ja` translation |
+| T-MSG-05 | FR-19 | Provider throws ⇒ message delivered with `status: "failed"`, original intact |
+| T-MSG-06 | FR-38 | Author deletes ⇒ row and translations gone, other members hear `message:deleted`, the next message gets `seq + 1`; a non-author gets `FORBIDDEN` |
+| T-MSG-07 | FR-39 | Author edits ⇒ text and `editedAt` change, `seq` does not, old translations are gone, the other client hears `message:edited` and then a fresh `message:translated`; a non-author gets `FORBIDDEN` |
+| T-TR-01 | FR-24 | 4 members, 2 distinct languages ⇒ 2 provider calls (fake counts calls) |
+| T-TR-02 | FR-25 | Identical text twice ⇒ 1 provider call |
+| T-TR-03 | FR-26 | `src === tgt` ⇒ 0 provider calls, `status: "same"` |
+| T-TR-04 | FR-27 | Provider timeout ⇒ fallback provider used once, `provider: "google"` |
+| T-TR-05 | FR-28 | Budget at cap ⇒ 0 calls, `status: "budget_exhausted"` |
+| T-TR-06 | FR-29 | Fenced code survives translation unchanged |
+| T-RT-01 | FR-33 | Offline 20 s + 5 messages ⇒ 5 unique, ordered, after reconnect |
+| T-RT-02 | NFR-04 | 2 nodes + Redis adapter ⇒ exactly one `message:new` per client |
+| T-RT-03 | FR-31 | Presence expires within 30 s of a hard disconnect |
+| T-SEC-01 | C-06 | Payload with `userId` ⇒ `VALIDATION_ERROR` |
+| T-SEC-02 | C-08 | 11 sends in 10 s ⇒ `RATE_LIMITED` with `retryAfterMs` |
+| T-SEC-03 | C-12 | Bidi override stripped; empty-after-strip ⇒ `TEXT_REJECTED` |
+| T-SEC-04 | C-11 | Canary text never appears in captured logs |
+| T-PERF-01 | NFR-01 | 50 sockets, 10 msg/s: p95 delivery ≤ 900 ms |
+
+---
+
+## 3. Test doubles
+
+### 3.1 Fake provider (mandatory)
+
+```ts
+// apps/server/test/fakes/provider.ts
+export const fakeProvider = (opts: { fail?: 'timeout' | '5xx' | '429'; latencyMs?: number } = {}) => {
+  let calls = 0;
+  return {
+    name: 'deepl' as const,
+    supports: () => true,
+    calls: () => calls,
+    async translate(input: { text: string; targetLang: string }) {
+      calls++;
+      if (opts.latencyMs) await new Promise(r => setTimeout(r, opts.latencyMs));
+      if (opts.fail === 'timeout') throw new ProviderError('PROVIDER_TIMEOUT');
+      if (opts.fail === '5xx') throw new ProviderError('PROVIDER_UNAVAILABLE');
+      if (opts.fail === '429') throw new ProviderError('PROVIDER_RATE_LIMITED');
+      return { text: `[${input.targetLang}] ${input.text}`, detectedSourceLang: 'pt',
+               provider: 'deepl' as const, billedChars: input.text.length };
+    },
+    async healthCheck() { return { ok: !opts.fail, detail: opts.fail }; },
+  };
+};
+```
+
+The `[lang] text` shape makes assertions trivial and obvious. Provider call counts are the primary
+assertion for FR-24/25/26 — if you cannot count calls, you cannot prove the cost model.
+
+### 3.2 Infrastructure
+
+- Use the same `docker-compose.yml` services, with a **separate database per test worker**
+  (`DATABASE_URL` + `_test_<worker>`), migrated once, truncated between suites.
+- Flush a dedicated Redis DB index (`REDIS_URL` with `/15`), never the dev one.
+- Tests must run in any order. No test depends on another's leftovers.
+
+---
+
+## 4. The end-to-end golden path (Playwright)
+
+`e2e/golden-path.spec.ts`, run with `npm run test:e2e` (ADR-016). One spec, two isolated contexts,
+two languages, one room:
+
+```
+1. Mira (en) opens the app, creates a room, and the join code is read from the header
+2. Kenji (ja) joins with that code alone
+3. Mira sends "Good morning": Kenji's bubble reads "[ja] Good morning"
+4. Kenji replies "おはよう": Mira reads "[en] おはよう", marked as translated from Japanese
+5. Mira toggles the original to the exact Japanese and back, both directions
+6. Mira reloads: the app returns to the join screen (the token is memory-only, L-10), and
+   rejoining with the code replays both messages in order
+```
+
+Assertions are on visible text, never on implementation details. The suite runs with `STORE=memory`
+and `PROVIDER=fake` — the fake answers `[target] text`, so "translated" is unambiguous and free —
+and `playwright.config.ts` starts both dev servers itself. Chromium is installed once per machine
+(`bun x playwright install chromium`); traces and screenshots of a failure land in `test-results/`.
+
+There is no CI yet (README P0), so this is a local pre-demo gate, not a merge gate.
+
+**Measured 2026-12-09** (cold start, no dev server running, `memory` store): three consecutive green
+runs, whole-command times 20.9 s and 10.4 s, spec body 3.5 s / 3.1 s. Each run kills the servers it
+started, so run *n+1* also starts from an empty store — that is what makes the repeat meaningful.
+The [Vite](https://vite.dev) dev proxy prints `ws proxy socket error: write ECONNABORTED` while the
+browser contexts close during teardown. It is the proxy noticing its own client vanish, not a test
+failure; both runs exit 0. Do not chase it.
+
+**Run it with no dev server already on 3001/5173.** `reuseExistingServer` attaches to whatever is
+listening, including a real-provider stack with a live room store. On 2026-12-09 a run against such
+a server failed ("[ja] Good morning" never appeared within 10 s) and the same suite passed in 11.7 s
+as soon as Playwright booted its own `STORE=memory PROVIDER=fake` stack. Stop the dev servers first.
+
+**Do not** add more e2e specs under time pressure. This one covers identity, the translation round
+trip, original fidelity and history replay. It does **not** cover delivery latency (NFR-01/05),
+sending while the other side is offline, or the offline queue — steps 6–9 of the manual script below
+do.
+
+---
+
+## 5. Load smoke test (P5)
+
+`apps/server/scripts/load-smoke.ts`, run with `npm --prefix apps/server run load:smoke`:
+50 sockets in **one** room, `message:send` at 10 msg/s for 20 s, fake provider, every send
+acknowledged. Knobs: `SOCKETS`, `RATE`, `SECONDS`, `P95_LIMIT_MS` (default 900).
+
+The shipped limits (10 connects and 10 guest sign-ups per minute per IP) would correctly refuse this
+from one machine, so the harness boots the app in-process with the real limiter configured to
+never bite. It measures the send → ack pipeline, not the limiter, and the generator shares the event
+loop with the server, so the latency is optimistic: a regression guard, not a capacity number.
+
+Record and compare to the targets:
+
+| Metric | Target | Where measured |
+|--------|--------|----------------|
+| Send p50 / p95 | ≤ 250 / ≤ 900 ms | ack round trip in `load-smoke` (not client render) |
+| RSS at 50 sockets | < 150 MB total | `load-smoke` report (printed, not gated) |
+| Failed sends | 0 | ack errors in `load-smoke` (gated) |
+| Event-loop lag p95 | < 50 ms | **not measured** |
+| Duplicate broadcasts | 0 | covered by the socket tests, not by the smoke run |
+
+If p95 exceeds the target: measure before optimizing. The usual culprits, in order — synchronous
+JSON of a large history payload, N+1 queries for member lists, and provider calls on the ack path.
+
+---
+
+## 6. Manual QA script (run before every demo)
+
+**Setup:** `npm run demo` for a fresh database and a seeded room (or `STORE=memory` when Docker is
+not available — then the seed script still works against the running API), two browsers (one normal,
+one private), Wi-Fi throttled to "Fast 3G" for step 6.
+
+| # | Step | Expected |
+|---|------|----------|
+| 1 | Open the app cold | Join screen in < 2 s, no console errors |
+| 2 | Join as Mira (pt-BR) and create a room; note the code it shows | Room loads, history empty, member list shows Mira |
+| 3 | Second browser: join as Kenji (ja) | Both see each other online within 2 s |
+| 4 | Mira sends a PT sentence | Mira: instant bubble "sending" → "sent"; Kenji: JA within 2 s |
+| 5 | Kenji toggles the original, then back | Exact PT text in place, then the translation returns |
+| 6 | Throttle to 3G, Mira sends 3 messages | All arrive; p95 still acceptable to the eye (< 3 s) |
+| 7 | Kill the network for 15 s, send 2 messages, restore | Queued messages flush in order, no duplicates |
+| 8 | Close Kenji's tab mid-typing | "typing…" disappears within 3 s |
+| 9 | Reopen Kenji | History identical, no duplicate bubbles |
+| 10 | Revoke the provider key, send a message | Original arrives with an honest degraded state, no crash |
+| 11 | Type 2 001 chars | Inline limit error, text preserved |
+| 12 | Paste text containing `U+202E` | Renders safely, no reversed UI |
+| 13 | Keyboard only: Tab to composer, type, Enter | Works; focus visible throughout |
+| 14 | Send Arabic text | Bubble is RTL, layout intact |
+| 15 | Check the browser console and server log | No errors, no message text in logs |
+
+Any failure is a demo blocker unless explicitly accepted in the risk register.
+
+---
+
+## 7. Demo runbook (90 seconds)
+
+1. **0:00** Two windows side by side, already joined, in different languages.
+2. **0:10** Mira types in Portuguese. It appears in Japanese in the other window. Say: "one provider
+   call, cached for every identical sentence after this."
+3. **0:25** Show the original toggle on the Japanese side — "we never hide what was actually said."
+4. **0:40** Open a third window in German, send the *same* Portuguese sentence from Mira again —
+   second identical message costs nothing; call count on `/healthz` does not move.
+5. **1:00** Kill the second window's network, send two messages, restore. Messages arrive in order.
+6. **1:15** Revoke the key live (or use the "simulate outage" flag): the message still arrives, marked
+   as untranslated. "The failure mode is honest."
+7. **1:30** Show `/healthz`: budget consumed, cache state, providers. "It is built to be operated."
+
+Rehearse this twice. The demo is a feature; it needs testing too.
+
+---
+
+## 8. Bug triage during the event
+
+| Severity | Definition | Action |
+|----------|-----------|--------|
+| S1 | Data loss, auth bypass, key leak, demo cannot run | Stop feature work, fix now |
+| S2 | Wrong language delivered, duplicate messages, budget not enforced | Fix before the next phase exit |
+| S3 | Cosmetic, latency slightly over target, missing nice-to-have state | Log, fix only if time remains |
+| S4 | Idea for Phase 6 | Add to the roadmap, do not build |
+
+Reopening a "fixed" S1/S2 requires a regression test in the same PR that fixes it the second time.
+
+---
+
+## 9. CI pipeline
+
+```yaml
+# .github/workflows/ci.yml (shape)
+jobs:
+  verify:
+    services: [postgres:16, redis:7]
+    steps:
+      - checkout
+      - install (frozen lockfile)
+      - typecheck
+      - lint
+      - test:unit
+      - test:service        # migrations + DB/Redis, fake provider
+      - build               # web bundle + server tsc
+      - audit --omit=dev
+```
+
+Rules:
+
+- CI must not use real provider keys. `PROVIDER=fake` is the default in the test environment.
+- A red CI blocks merge. A flaky test is fixed or deleted within the same phase — not retried into
+  greenness.
+- Build artifacts are not committed.
+
+---
+
+## 10. Definition of "tested" for this project
+
+A feature is tested when:
+
+1. Its failure mode has a test (provider down, duplicate send, non-member, expired token).
+2. The test fails if you break the feature — verify once by intentionally breaking it (a test that
+   passes against a broken implementation is not a test).
+3. It is covered at the cheapest layer that can catch the bug (schema → unit → service → e2e).
+4. The manual QA script still passes, because automated tests do not see layout, focus, or RTL.

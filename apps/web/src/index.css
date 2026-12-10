@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+
+/* Design tokens from docs/12-UX-SPEC.md §10. */
+@theme {
+  --color-surface: #ffffff;
+  --color-canvas: #f5f6fb;
+  --color-ink: #0c0a09;
+  --color-muted: #57534e;
+  --color-accent: #4f46e5;
+  --color-accent-soft: #eef2ff;
+  --color-accent-ink: #3730a3;
+  --color-mint: #ecfdf5;
+  --color-warn: #b45309;
+  --color-danger: #b91c1c;
+}
+
+:root {
+  color-scheme: light dark;
+  font-synthesis-weight: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: #0b0a12;
+    color: #fafaf9;
+  }
+}
+
+::selection {
+  background-color: #c7d2fe;
+  color: #1e1b4b;
+}
+
+/* Never remove a focus ring without replacing it (NFR-07). */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

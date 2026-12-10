@@ -1,0 +1,35 @@
+# Secrets — never commit (02-RULES §10)
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+.bun/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Tests
+coverage/
+playwright-report/
+test-results/
+
+# Prisma
+apps/server/prisma/*.db
+apps/server/prisma/*.db-journal
+
+# Logs and OS noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Demo stack logs and PIDs
+.demo/
+
+# Playwright
+playwright-report/
+test-results/
