@@ -147,10 +147,16 @@ Four routes, all `Cache-Control: no-store`. Sign-up and sign-in share the guest 
 
 | Route | Auth | Body | Success |
 |-------|------|------|---------|
-| `POST /api/auth/sign-up` | — | `{ handle, passphrase, displayName, language }` | `201` `SessionDto` |
+| `POST /api/auth/sign-up` | — | `{ handle, passphrase, displayName, language }` | `201` `AccountSessionDto` |
 | `POST /api/auth/sign-in` | — | `{ handle, passphrase }` | `200` `SessionDto` |
-| `POST /api/auth/claim` | Bearer | `{ handle, passphrase }` | `200` `SessionDto` |
+| `POST /api/auth/claim` | Bearer | `{ handle, passphrase }` | `200` `AccountSessionDto` |
+| `POST /api/auth/recover` | — | `{ handle, recoveryCode, newPassphrase }` | `200` `AccountSessionDto` |
 | `POST /api/auth/sign-out` | Bearer | — | `204`, every session of the user revoked |
+
+`AccountSessionDto = SessionDto & { recoveryCode: string }` — the one-time recovery code in its
+`ABCD-EFGH-JKMN-PQRS` display form. It is returned **only** here and by `/recover`; the server keeps
+a scrypt hash. `/recover` normalizes the code first (case, dashes, `I`/`L`→`1`, `O`→`0`), replaces
+the passphrase and the recovery code, and revokes every session, so the caller's old tokens die.
 
 `/claim` adds credentials to the caller's **existing** user row, so a guest who is already in a room
 keeps the room, its messages and its read markers. A guest token only exists in the open tab, which
@@ -161,8 +167,8 @@ join form, and the room lands on the account.
 
 - `handle`: 3–32 chars, `[a-z0-9_]`, stored lowercase, unique. `passphrase`: 10–128 chars, never
   echoed, never logged.
-- `AUTH_BAD_CREDENTIALS` (401) is the **only** answer to a wrong passphrase or an unknown handle,
-  and one `scrypt` runs either way.
+- `AUTH_BAD_CREDENTIALS` (401) is the **only** answer to a wrong passphrase, a wrong recovery code or
+  an unknown handle, and one `scrypt` runs either way. A used or replaced recovery code answers the same.
 - `HANDLE_TAKEN` (409) on sign-up or claim with a used handle.
 - `FORBIDDEN` (403) when `/claim` is called with a token that is not a guest.
 - Account tokens carry `sid` and live 7 days. A revoked or expired session answers

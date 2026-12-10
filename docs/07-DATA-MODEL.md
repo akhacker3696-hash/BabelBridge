@@ -263,8 +263,8 @@ Anti-patterns that fail review:
     transaction with other DDL.
 - `prisma migrate dev` locally; `prisma migrate deploy` in CI/deploy. Never `db push` outside a
   throwaway local database.
-- `0003_accounts` (planned, ADR-018) is additive: new nullable columns on `users`, two new tables,
-  no backfill. It must be reviewed with the ADR before it is generated.
+- `0003_accounts` (ADR-018) and `0004_message_edit`/`0005_account_recovery` are additive: new nullable
+  columns and two tables, no backfill.
 
 ---
 
@@ -327,8 +327,13 @@ Decisions behind the shape:
   row claimed with "Keep this room" — so nothing about rooms, members or read markers changes when
   an account appears.
 
-Deferred, with the shape they need (see ADR-018): `recovery_codes` (hashed, single use), magic-link
-`email` + token table, per-session revocation, and a daily delete of expired `sessions`.
+- **`recovery_code_hash`** (migration `0005_account_recovery`, additive and nullable) is one scrypt
+  hash in the same format as `passphrase_hash`. The code itself is 16 Crockford base32 characters
+  (80 bits), shown once at sign-up/claim and replaced on every recovery, so a code is single use.
+  The hash covers the **normalized** code, so case and dashes do not matter on input.
+
+Deferred, with the shape they need (see ADR-018): magic-link `email` + token table, per-session
+revocation, and a daily delete of expired `sessions`.
 
 Environment additions needed: **none**.
 

@@ -199,6 +199,7 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
           isGuest: true,
           createdAt: true,
           passphraseHash: true,
+          recoveryCodeHash: true,
         },
       });
       if (row === null || row.passphraseHash === null) return null;
@@ -211,6 +212,7 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
           createdAt: row.createdAt,
         },
         passphraseHash: row.passphraseHash,
+        recoveryCodeHash: row.recoveryCodeHash,
       };
     },
 
@@ -218,12 +220,24 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
       try {
         await prisma.user.update({
           where: { id: userId },
-          data: { handle: input.handle, passphraseHash: input.passphraseHash, isGuest: false },
+          data: {
+            handle: input.handle,
+            passphraseHash: input.passphraseHash,
+            recoveryCodeHash: input.recoveryCodeHash,
+            isGuest: false,
+          },
         });
       } catch (error) {
         if (isUniqueViolation(error)) throw new HandleTakenError();
         throw error;
       }
+    },
+
+    async updateCredentials(userId, input) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { passphraseHash: input.passphraseHash, recoveryCodeHash: input.recoveryCodeHash },
+      });
     },
 
     async createSession(userId, expiresAt) {

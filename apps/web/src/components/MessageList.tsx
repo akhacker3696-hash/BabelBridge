@@ -10,7 +10,7 @@
 
 import { LANGUAGES, getLanguage, type TranslationDto } from '@babelbridge/shared';
 import { useEffect, useRef, useState } from 'react';
-import { fill, strings } from '../i18n';
+import { fill, useStrings } from '../i18n';
 import type { ChatMessage } from '../lib/chat-store';
 
 type Props = {
@@ -62,6 +62,7 @@ export function MessageList({
   onDelete,
   onEdit,
 }: Props): JSX.Element {
+  const strings = useStrings();
   const containerRef = useRef<HTMLDivElement>(null);
   const [isPinned, setIsPinned] = useState(true);
   /** One concise "Kenji: おはよう" sentence, instead of the bubble's whole status line. */
@@ -210,6 +211,7 @@ function MessageBubble({
   onDelete: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage, text: string) => Promise<string | null>;
 }): JSX.Element {
+  const strings = useStrings();
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
   /** Edit-in-place replaces the text for everyone, so it needs its own small state (6.4). */
   const [isEditing, setIsEditing] = useState(false);

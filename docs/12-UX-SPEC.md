@@ -71,6 +71,18 @@ Rules:
 - The subtitle states the privacy truth in one sentence: "Messages are translated on our server by
   DeepL." No hidden disclosure.
 
+**Interface language (6.11).** The interface is in the reader's language, not English by default.
+`useStrings()` resolves the language from the session user, else `navigator.language`, and falls back
+to English; `en`, `pt-BR` and `ja` have full catalogs and every other language reads English. The
+switch needs no reload and `<html lang>` follows. There is no manual override: the language you read
+messages in is the language you read the controls in.
+
+**Recovery (6.3 follow-up).** Sign-up and "Keep this room" end on a **Recovery code** card: the code
+in monospace, a copy button, one paragraph saying it is shown once, and "I saved it" — the room does
+not open until that is pressed, because a code nobody wrote down is no code. The sign-in tab has
+"I forgot the passphrase", which asks for account name, recovery code and a new passphrase, then shows
+the replacement code through the same card.
+
 **Account panel (6.3).** Below the form, a collapsed disclosure: "Have an account? Sign in to keep
 your rooms". It opens a two-tab panel (Sign in / Create account) with Account name, Passphrase, and
 — for sign-up — the name and language fields. Rules:

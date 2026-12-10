@@ -40,6 +40,7 @@ export function createMemoryStore(clock: MemoryClock = Date.now): Store {
   /** Login handle → user id, and per-user credentials (ADR-018). */
   const usersByHandle = new Map<string, string>();
   const passphrases = new Map<string, string>();
+  const recoveryCodes = new Map<string, string>();
   const sessions = new Map<string, { userId: string; expiresAt: Date; revokedAt: Date | null }>();
   const messages = new Map<string, MessageRecord>();
   const messagesByClient = new Map<string, string>();
@@ -139,7 +140,11 @@ export function createMemoryStore(clock: MemoryClock = Date.now): Store {
       const user = users.get(id);
       const passphraseHash = passphrases.get(id);
       if (user === undefined || passphraseHash === undefined) return null;
-      return { user: clone(user), passphraseHash };
+      return {
+        user: clone(user),
+        passphraseHash,
+        recoveryCodeHash: recoveryCodes.get(id) ?? null,
+      };
     },
 
     async setAccount(userId, input) {
@@ -147,8 +152,14 @@ export function createMemoryStore(clock: MemoryClock = Date.now): Store {
       if (owner !== undefined && owner !== userId) throw new HandleTakenError();
       usersByHandle.set(input.handle, userId);
       passphrases.set(userId, input.passphraseHash);
+      recoveryCodes.set(userId, input.recoveryCodeHash);
       const user = users.get(userId);
       if (user !== undefined) users.set(userId, { ...user, isGuest: false });
+    },
+
+    async updateCredentials(userId, input) {
+      passphrases.set(userId, input.passphraseHash);
+      recoveryCodes.set(userId, input.recoveryCodeHash);
     },
 
     async createSession(userId, expiresAt) {

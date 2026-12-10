@@ -24,6 +24,8 @@ model User {
   // Accounts (ADR-018). Both null for a guest; set together on sign-up.
   handle         String? @unique @db.VarChar(32)
   passphraseHash String? @map("passphrase_hash") @db.VarChar(255)
+  // One-time recovery code, hashed like the passphrase; replaced on every use.
+  recoveryCodeHash String? @map("recovery_code_hash") @db.VarChar(255)
 
   memberships RoomMember[]
   messages    Message[]

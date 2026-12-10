@@ -138,12 +138,22 @@ export type Store = {
 
   /* ── Accounts (Phase 6.3, ADR-018) ───────────────────────────────────────── */
 
-  /** The login lookup: handle → user plus the stored passphrase hash. */
-  findAuthUser(handle: string): Promise<{ user: UserRecord; passphraseHash: string } | null>;
+  /** The login lookup: handle → user plus the stored credential hashes. */
+  findAuthUser(handle: string): Promise<{
+    user: UserRecord;
+    passphraseHash: string;
+    /** Null for an account made before recovery codes existed. */
+    recoveryCodeHash: string | null;
+  } | null>;
   /** Adds or replaces credentials on an existing row; a guest keeps its rooms. */
   setAccount(
     userId: string,
-    input: { handle: string; passphraseHash: string },
+    input: { handle: string; passphraseHash: string; recoveryCodeHash: string },
+  ): Promise<void>;
+  /** Recovery: both secrets change together, so no window exists with one of them stale. */
+  updateCredentials(
+    userId: string,
+    input: { passphraseHash: string; recoveryCodeHash: string },
   ): Promise<void>;
 
   createSession(userId: string, expiresAt: Date): Promise<string>;

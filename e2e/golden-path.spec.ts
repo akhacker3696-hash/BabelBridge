@@ -47,6 +47,7 @@ async function joinRoomWithCode(
 }
 
 async function send(page: Page, composerLabel: string, text: string): Promise<void> {
+  // The composer is labelled in the interface language, which follows the reader (6.11).
   const composer = page.getByRole('textbox', { name: composerLabel });
   await composer.fill(text);
   await composer.press('Enter');
@@ -55,8 +56,10 @@ async function send(page: Page, composerLabel: string, text: string): Promise<vo
 
 /** Both contexts in one browser so they share nothing but the room code. */
 async function twoPages(browser: Browser): Promise<{ alice: Page; bob: Page }> {
-  const aliceContext = await browser.newContext();
-  const bobContext = await browser.newContext();
+  // Pinned to English so the join screen and Alice's room stay stable in English; Bob's
+  // interface still switches to Japanese once he joins, which is the point of 6.11.
+  const aliceContext = await browser.newContext({ locale: 'en-US' });
+  const bobContext = await browser.newContext({ locale: 'en-US' });
   return { alice: await aliceContext.newPage(), bob: await bobContext.newPage() };
 }
 
@@ -75,7 +78,9 @@ test('two people read each other in their own language, and history survives a r
   await send(alice, 'Message in English', 'Good morning');
   await expect(bob.getByText('[ja] Good morning')).toBeVisible();
 
-  await send(bob, 'Message in 日本語', 'おはよう');
+  // Bob's whole interface is Japanese: the send button, not just the message text.
+  await expect(bob.getByRole('button', { name: '送信' })).toBeVisible();
+  await send(bob, '日本語でメッセージ', 'おはよう');
   // Anchored on the author, not the text: toggling the original changes the text the
   // bubble is found by, and a text filter would stop resolving mid-test.
   const bobBubble = alice.locator('li', { hasText: 'Kenji' });

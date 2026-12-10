@@ -5,7 +5,7 @@
 
 import { DEFAULT_LANGUAGE, LANGUAGES, getLanguage } from '@babelbridge/shared';
 import { useMemo, useState, type FormEvent } from 'react';
-import { fill, strings } from '../i18n';
+import { fill, useStrings } from '../i18n';
 import { ApiError, createGuest, createRoom, fetchMe, fetchRoom, joinRoom } from '../lib/api';
 import { initRoom } from '../lib/chat-store';
 import { loadRooms } from '../lib/rooms';
@@ -24,6 +24,7 @@ function initialLanguage(): string {
 }
 
 export function JoinScreen(): JSX.Element {
+  const strings = useStrings();
   /** A signed-in user joining another room keeps their account (ADR-018). */
   const session = useSession();
   const [displayName, setDisplayName] = useState('');

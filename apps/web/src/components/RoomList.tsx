@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { fill, strings } from '../i18n';
+import { fill, useStrings } from '../i18n';
 import { loadRooms, useRooms } from '../lib/rooms';
 
 type Props = {
@@ -16,6 +16,7 @@ type Props = {
 };
 
 export function RoomList({ token, currentRoomId, onSwitch, switchingTo }: Props): JSX.Element {
+  const strings = useStrings();
   const { rooms, loaded, error } = useRooms();
   const [isOpen, setIsOpen] = useState(false);
 

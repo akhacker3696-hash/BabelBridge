@@ -7,6 +7,7 @@
 
 import { z } from 'zod';
 import { DEFAULT_LANGUAGE, getLanguage } from './languages.js';
+import { RECOVERY_CODE_ALPHABET, normalizeRecoveryCode } from './recovery.js';
 import { MAX_MESSAGE_LENGTH, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from './limits.js';
 
 /** Human copy, kept short; the code travels separately in ERROR_CODES. */
@@ -195,6 +196,29 @@ export const SignInSchema = z
   .object({ handle: HandleSchema, passphrase: PassphraseSchema })
   .strict();
 
+/**
+ * The way back in when the passphrase is forgotten. The code is normalised before the
+ * length and alphabet checks, so `abcd efgh…` and `ABCD-EFGH…` are the same code.
+ */
+export const RecoveryCodeSchema = z
+  .string()
+  .trim()
+  .transform((value) => normalizeRecoveryCode(value))
+  .refine(
+    (value) =>
+      value.length === 16 &&
+      [...value].every((character) => RECOVERY_CODE_ALPHABET.includes(character)),
+    'That recovery code is not valid.',
+  );
+
+export const RecoverAccountSchema = z
+  .object({
+    handle: HandleSchema,
+    recoveryCode: RecoveryCodeSchema,
+    newPassphrase: PassphraseSchema,
+  })
+  .strict();
+
 /** A guest adds credentials to the row it already has, so its rooms stay (ADR-018). */
 export const ClaimAccountSchema = z
   .object({ handle: HandleSchema, passphrase: PassphraseSchema })
@@ -237,6 +261,7 @@ export type DeleteMessageInput = z.infer<typeof DeleteMessageSchema>;
 export type EditMessageInput = z.infer<typeof EditMessageSchema>;
 export type SignInInput = z.infer<typeof SignInSchema>;
 export type ClaimAccountInput = z.infer<typeof ClaimAccountSchema>;
+export type RecoverAccountInput = z.infer<typeof RecoverAccountSchema>;
 export type PatchMeInput = z.infer<typeof PatchMeSchema>;
 export type CreateRoomInput = z.infer<typeof CreateRoomSchema>;
 

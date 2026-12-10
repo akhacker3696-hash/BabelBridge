@@ -7,7 +7,13 @@
 
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { AppError, type GuestSessionDto, type MeDto, type SessionDto } from '@babelbridge/shared';
+import {
+  AppError,
+  type AccountSessionDto,
+  type GuestSessionDto,
+  type MeDto,
+  type SessionDto,
+} from '@babelbridge/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTokenService } from '../src/auth/tokens.js';
 import { loadConfig } from '../src/config.js';
@@ -284,6 +290,94 @@ describe('revocation', () => {
     });
 
     expect((await call<MeDto>('/api/me', { token: guest.body.token })).status).toBe(200);
+  });
+});
+
+describe('recovery codes', () => {
+  const CODE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/;
+
+  it('returns one code at sign-up and resets the passphrase with it', async () => {
+    const created = await call<AccountSessionDto>('/api/auth/sign-up', {
+      method: 'POST',
+      body: { handle: 'reset_me', passphrase: PASSPHRASE, displayName: 'Reset', language: 'en' },
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.recoveryCode).toMatch(CODE_PATTERN);
+
+    const recovered = await call<AccountSessionDto>('/api/auth/recover', {
+      method: 'POST',
+      // Lowercase and extra spaces must still work: people copy from paper.
+      body: {
+        handle: 'reset_me',
+        recoveryCode: ` ${created.body.recoveryCode.toLowerCase()} `,
+        newPassphrase: 'a-brand-new-secret',
+      },
+    });
+    expect(recovered.status).toBe(200);
+    expect(recovered.body.recoveryCode).not.toBe(created.body.recoveryCode);
+
+    // The token from sign-up is dead: every session was revoked.
+    expect((await call<ErrorBody>('/api/me', { token: created.body.token })).status).toBe(401);
+    // The new token works, the new passphrase works, the old one does not.
+    expect((await call<MeDto>('/api/me', { token: recovered.body.token })).status).toBe(200);
+    const withNew = await call<SessionDto>('/api/auth/sign-in', {
+      method: 'POST',
+      body: { handle: 'reset_me', passphrase: 'a-brand-new-secret' },
+    });
+    expect(withNew.status).toBe(200);
+    const withOld = await call<ErrorBody>('/api/auth/sign-in', {
+      method: 'POST',
+      body: { handle: 'reset_me', passphrase: PASSPHRASE },
+    });
+    expect(withOld.status).toBe(401);
+
+    // A code is one use only: the same code cannot reset the account twice.
+    const reused = await call<ErrorBody>('/api/auth/recover', {
+      method: 'POST',
+      body: {
+        handle: 'reset_me',
+        recoveryCode: created.body.recoveryCode,
+        newPassphrase: 'a-third-secret-here',
+      },
+    });
+    expect(reused.status).toBe(401);
+    expect(reused.body.error.code).toBe('AUTH_BAD_CREDENTIALS');
+  });
+
+  it('answers the same error for a wrong code and an unknown handle', async () => {
+    await signUp('guarded');
+
+    const wrong = await call<ErrorBody>('/api/auth/recover', {
+      method: 'POST',
+      body: { handle: 'guarded', recoveryCode: 'AAAA-BBBB-CCCC-DDDD', newPassphrase: PASSPHRASE },
+    });
+    const missing = await call<ErrorBody>('/api/auth/recover', {
+      method: 'POST',
+      body: { handle: 'no_such_one', recoveryCode: 'AAAA-BBBB-CCCC-DDDD', newPassphrase: PASSPHRASE },
+    });
+
+    expect(wrong.status).toBe(401);
+    expect(missing.status).toBe(401);
+    expect(wrong.body.error.code).toBe('AUTH_BAD_CREDENTIALS');
+    expect(missing.body.error.code).toBe('AUTH_BAD_CREDENTIALS');
+  });
+
+  it('rejects a malformed code or a short new passphrase before touching anything', async () => {
+    await signUp('careful');
+
+    const short = await call<ErrorBody>('/api/auth/recover', {
+      method: 'POST',
+      body: { handle: 'careful', recoveryCode: 'AAAA-BBBB-CCCC-DDDD', newPassphrase: 'short' },
+    });
+    const malformed = await call<ErrorBody>('/api/auth/recover', {
+      method: 'POST',
+      body: { handle: 'careful', recoveryCode: 'nope', newPassphrase: PASSPHRASE },
+    });
+
+    expect(short.status).toBe(400);
+    expect(malformed.status).toBe(400);
+    expect(short.body.error.code).toBe('VALIDATION_ERROR');
+    expect(malformed.body.error.code).toBe('VALIDATION_ERROR');
   });
 });
 

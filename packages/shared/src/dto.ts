@@ -83,6 +83,14 @@ export type GuestSessionDto = {
 /** Accounts and guests return the same shape; only `user.isGuest` differs (ADR-018). */
 export type SessionDto = GuestSessionDto;
 
+/**
+ * Sign-up, claim and recovery answer with one extra field: the recovery code. It is
+ * shown once and is never stored in clear text (Phase 6.3 follow-up).
+ */
+export type AccountSessionDto = SessionDto & {
+  readonly recoveryCode: string;
+};
+
 export type RoomMembershipDto = {
   readonly id: string;
   readonly name: string;

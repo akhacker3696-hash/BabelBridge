@@ -96,6 +96,11 @@ L/M/H = likelihood/impact.
 - The token lives **in memory** in the SPA (module variable in `lib/socket.ts`), never `localStorage`.
   Reload = re-join (FR-02) — cheaper than the XSS blast radius. Accounts do not change this: a
   reload asks for the passphrase again; the rooms and read markers are on the server.
+- **Recovery codes (P6 6.3 follow-up).** One code per account, 80 bits from `randomBytes`, shown
+  once and stored only as a scrypt hash. `/api/auth/recover` answers `AUTH_BAD_CREDENTIALS` for a
+  wrong code and an unknown handle alike, runs one `scrypt` either way, replaces both secrets and
+  revokes every session. A used code is dead. There is no rate limit specific to recovery yet; the
+  code's 80 bits are why that is tolerable, not why it is finished.
 - **Accounts (P6 6.3, ADR-018).** The passphrase is stored only as `scrypt$N$r$p$salt$hash`
   (`node:crypto`, N=16384/r=8/p=1, 64-byte key, 16-byte random salt, compared with
   `timingSafeEqual`). Sign-in always runs one `scrypt` — against a dummy hash when the handle is

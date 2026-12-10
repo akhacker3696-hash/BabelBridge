@@ -43,7 +43,7 @@ import {
   type BudgetWarning,
   type ChatMessage,
 } from '../lib/chat-store';
-import { fill, strings } from '../i18n';
+import { fill, useStrings } from '../i18n';
 import {
   ApiError,
   fetchMessages,
@@ -75,6 +75,7 @@ type Props = {
 };
 
 export function ChatRoom({ session, room }: Props): JSX.Element {
+  const strings = useStrings();
   const {
     members,
     presence,

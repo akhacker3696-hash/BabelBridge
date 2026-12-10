@@ -6,7 +6,7 @@
  */
 
 import { getLanguage, type PresenceMemberDto } from '@babelbridge/shared';
-import { fill, strings } from '../i18n';
+import { currentStrings, fill, useStrings } from '../i18n';
 
 type Props = {
   readonly presence: PresenceMemberDto[];
@@ -18,6 +18,7 @@ type Props = {
 export function typingLabel(
   typers: { readonly userId: string; readonly displayName: string }[],
 ): string | null {
+  const strings = currentStrings();
   if (typers.length === 0) return null;
   const [first, second] = typers;
   if (first === undefined) return null;
@@ -38,6 +39,7 @@ function initial(name: string): string {
 }
 
 export function PresenceBar({ presence, typers, currentUserId }: Props): JSX.Element {
+  const strings = useStrings();
   const online = presence.filter((member) => member.online || member.userId === currentUserId);
   const typing = typingLabel(typers);
 

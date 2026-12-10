@@ -33,6 +33,7 @@ because it looks safe.
 | T-AUTH-05 | FR-37, C-07 | Wrong passphrase and unknown handle both ⇒ 401 `AUTH_BAD_CREDENTIALS` |
 | T-AUTH-06 | FR-37 | Account creates a room, signs out, signs in fresh ⇒ the same room id is in `/api/me`; a `sid` token with no session checker is refused |
 | T-AUTH-07 | ADR-018 | Sign-out ⇒ every token of that user gets `SESSION_REVOKED`; a guest token still works |
+| T-AUTH-09 | FR-40 | Sign-up returns a well-formed recovery code; `/recover` with it (lowercase, padded) resets the passphrase, kills the old token, refuses the old passphrase and the same code twice; a wrong code and an unknown handle give the same 401; a malformed code gives 400 |
 | T-AUTH-08 | FR-37 | Guest creates a room, claims ⇒ the new token sees that room and later sign-ins see it too; a used handle ⇒ 409; a second claim ⇒ 403 |
 | T-ROOM-01 | FR-05 | Code is 8 chars from the allowed alphabet, unique under 1 000 creates |
 | T-ROOM-02 | FR-06 | Unknown code ⇒ `ROOM_NOT_FOUND`, rate-limited caller ⇒ `RATE_LIMITED` |

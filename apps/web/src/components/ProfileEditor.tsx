@@ -5,7 +5,7 @@
 
 import { LANGUAGES, type UserDto } from '@babelbridge/shared';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { strings } from '../i18n';
+import { useStrings } from '../i18n';
 import { ApiError, patchMe } from '../lib/api';
 import { replaceSelf } from '../lib/chat-store';
 
@@ -17,6 +17,7 @@ type Props = {
 };
 
 export function ProfileEditor({ token, user, onSaved, onClose }: Props): JSX.Element {
+  const strings = useStrings();
   const [displayName, setDisplayName] = useState(user.displayName);
   const [language, setLanguage] = useState(user.language);
   const [isBusy, setIsBusy] = useState(false);

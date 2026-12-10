@@ -209,7 +209,7 @@ Work [05-SECURITY §9](./05-SECURITY.md) as a checklist, not as a reading exerci
 |---|------|-----|------|
 | 6.1 | Streaming/partial translation per sentence | Perceived latency on long messages | M |
 | 6.2 | Room glossary (names, product terms) | The #1 quality complaint after speed | M |
-| 6.3 | Durable accounts, session revocation ✅ (`POST /api/auth/sign-up`, `/sign-in`, `/claim`, `/sign-out`; `users.handle`/`passphrase_hash` + `sessions` row checked on every verify, `sid` JWT 7 days; rooms come back on sign-in; sign-in panel with auto-open of the newest room; "Keep this room" claims the guest's current room — 2026-12-09). Gaps: no password reset, no recovery codes, no magic link, no per-session revoke | Durable identity, honest budgets | M |
+| 6.3 | Durable accounts, session revocation, recovery ✅ (`POST /api/auth/sign-up`, `/sign-in`, `/claim`, `/sign-out`, `/recover`; `users.handle`/`passphrase_hash`/`recovery_code_hash` + `sessions` row checked on every verify, `sid` JWT 7 days; rooms come back on sign-in; sign-in panel with auto-open of the newest room; "Keep this room" claims the guest's current room; a one-time recovery code resets the passphrase and revokes every session — 2026-12-09/10). Gaps: no magic link, no per-session revoke, no rate limit specific to `/recover` | Durable identity, honest budgets | M |
 | 6.4 | Edit/delete with re-translation fan-out ✅ (`message:delete` → `message:deleted`, and `message:edit` → `message:edited` + a fresh fan-out; author-only, `seq` never changes, migration `0004_message_edit` adds `messages.edited_at`; inline edit box and two-click delete on your own bubble — 2026-12-09). Gaps: no edit history, and the source language follows the editor's profile, not detection | Table stakes for chat | M |
 | 6.5 | Moderation: room limits, report, mute | Public communities (persona P3) | L |
 | 6.6 | Per-room provider + "this is wrong" feedback | Trust loop | L |
@@ -217,6 +217,7 @@ Work [05-SECURITY §9](./05-SECURITY.md) as a checklist, not as a reading exerci
 | 6.8 | Self-hosted MT (NLLB/Marian) | The E2E conflict disappears | XL |
 | 6.9 | Read replicas, archival | Scale past a hackathon | L |
 | 6.10 | React Native shell on shared schemas | Global communities are mobile-first | L |
+| 6.11 | Interface translation ✅ for `en`, `pt-BR`, `ja` (2026-12-10): the UI follows the reader's language through `useStrings()`, falls back to the browser language, then to English; `<html lang>` follows. Gaps: the other 13 languages read English, no manual override, no RTL catalog | The product promises language switching; and English-only UI undercuts it | M |
 
 ---
 

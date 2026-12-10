@@ -4,6 +4,7 @@
  */
 
 import type {
+  AccountSessionDto,
   GuestSessionDto,
   MeDto,
   MessagePageDto,
@@ -78,16 +79,25 @@ export function signUp(input: {
   passphrase: string;
   displayName: string;
   language: string;
-}): Promise<SessionDto> {
-  return request<SessionDto>('/api/auth/sign-up', { method: 'POST', body: input });
+}): Promise<AccountSessionDto> {
+  return request<AccountSessionDto>('/api/auth/sign-up', { method: 'POST', body: input });
+}
+
+/** Forgot the passphrase. The recovery code is spent and a new one comes back. */
+export function recoverAccount(input: {
+  handle: string;
+  recoveryCode: string;
+  newPassphrase: string;
+}): Promise<AccountSessionDto> {
+  return request<AccountSessionDto>('/api/auth/recover', { method: 'POST', body: input });
 }
 
 /** Adds credentials to the caller's guest row, so the current room and history stay. */
 export function claimAccount(
   token: string,
   input: { handle: string; passphrase: string },
-): Promise<SessionDto> {
-  return request<SessionDto>('/api/auth/claim', { method: 'POST', token, body: input });
+): Promise<AccountSessionDto> {
+  return request<AccountSessionDto>('/api/auth/claim', { method: 'POST', token, body: input });
 }
 
 /** Revokes every session of this account; the token in hand stops working (ADR-018). */

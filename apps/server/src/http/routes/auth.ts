@@ -1,6 +1,7 @@
 import {
   ClaimAccountSchema,
   GuestAuthSchema,
+  RecoverAccountSchema,
   SignInSchema,
   SignUpSchema,
 } from '@babelbridge/shared';
@@ -56,6 +57,20 @@ export function authRoutes(deps: {
       requireAuth(tokens),
       asyncHandler(async (req, res) => {
         const session = await accounts.claim(currentUser(req), ClaimAccountSchema.parse(req.body));
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(200).json(session);
+      }),
+    );
+
+    /**
+     * The way back in without email: handle + recovery code + a new passphrase.
+     * No token is required, because the caller has none. Answers a fresh session and a
+     * new recovery code, and kills every session issued before it.
+     */
+    router.post(
+      '/recover',
+      asyncHandler(async (req, res) => {
+        const session = await accounts.recover(RecoverAccountSchema.parse(req.body));
         res.setHeader('Cache-Control', 'no-store');
         res.status(200).json(session);
       }),

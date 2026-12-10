@@ -5,7 +5,7 @@
 
 import { COUNTER_VISIBLE_AT, MAX_MESSAGE_LENGTH, getLanguage, type UserDto } from '@babelbridge/shared';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { fill, strings } from '../i18n';
+import { fill, useStrings } from '../i18n';
 import {
   addOptimistic,
   enqueueSend,
@@ -28,6 +28,7 @@ type Props = {
 };
 
 export function Composer({ roomId, user }: Props): JSX.Element {
+  const strings = useStrings();
   const [text, setText] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const typingSentAt = useRef(0);

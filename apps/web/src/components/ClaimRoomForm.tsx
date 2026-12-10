@@ -5,8 +5,10 @@
 
 import type { UserDto } from '@babelbridge/shared';
 import { useState, type FormEvent } from 'react';
-import { strings } from '../i18n';
+import { useStrings } from '../i18n';
+import { RecoveryCodePanel } from './RecoveryCodePanel';
 import { ApiError, claimAccount } from '../lib/api';
+import type { Session } from '../lib/session';
 
 type Props = {
   readonly token: string;
@@ -15,10 +17,14 @@ type Props = {
 };
 
 export function ClaimRoomForm({ token, onClaimed, onClose }: Props): JSX.Element {
+  const strings = useStrings();
   const [handle, setHandle] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  /** The account exists, but the one-time code must be saved before the room opens. */
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [pendingSession, setPendingSession] = useState<Session | null>(null);
 
   const canSubmit = handle.trim().length >= 3 && passphrase.length >= 10 && !isBusy;
 
@@ -30,12 +36,22 @@ export function ClaimRoomForm({ token, onClaimed, onClose }: Props): JSX.Element
     setError(null);
     try {
       const session = await claimAccount(token, { handle: handle.trim(), passphrase });
-      onClaimed({ token: session.token, user: session.user });
+      setRecoveryCode(session.recoveryCode);
+      setPendingSession({ token: session.token, user: session.user });
+      setIsBusy(false);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : strings.join.unreachable);
       setIsBusy(false);
     }
   };
+
+  if (recoveryCode !== null && pendingSession !== null) {
+    return (
+      <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 dark:border-neutral-800 dark:bg-neutral-900">
+        <RecoveryCodePanel code={recoveryCode} onDone={() => onClaimed(pendingSession)} />
+      </div>
+    );
+  }
 
   return (
     <form

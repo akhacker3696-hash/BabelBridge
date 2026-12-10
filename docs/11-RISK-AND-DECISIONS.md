@@ -449,7 +449,10 @@ Rules that come with it:
    family, which is the standard theft signal.
 5. **Sign out everywhere** is one endpoint, one `UPDATE sessions SET revoked_at = now()`.
 6. **Recovery codes**: 8 codes, shown once, stored as scrypt hashes, single use. This replaces email
-   reset without a vendor.
+   reset without a vendor. **Shipped 2026-12-10 as one rotating code**, not eight: one code is shown
+   at sign-up or claim, `/api/auth/recover` replaces it, and every session is revoked. Eight codes
+   would need a table and a "which are left" screen for no extra safety once the code is 80 bits and
+   replaced on use. No new dependency, no vendor, no email.
 7. **Guests stay.** `POST /api/auth/guest` is unchanged, and rooms remain joinable by code. Accounts
    are an upgrade, not a gate — the demo path still works with no sign-up.
 8. **Budgets become real.** A guest keeps `BUDGET_GUEST_MONTHLY_CHARS`; an account gets

@@ -42,7 +42,19 @@
     "signOut": "Sign out",
     "keep": "Keep this room",
     "keepNote": "Your room, its messages and your read state stay. There is no reset yet, so keep the passphrase safe.",
-    "keepBusy": "Saving…"
+    "keepBusy": "Saving…",
+    "recoveryTitle": "Recovery code",
+    "recoveryNote": "Save this code now. It is the way back in if you forget the passphrase. It is shown once and never again.",
+    "recoveryCopy": "Copy",
+    "recoveryCopied": "Copied",
+    "recoveryDone": "I saved it",
+    "forgot": "I forgot the passphrase",
+    "forgotNote": "Sign back in with your account name and recovery code. You choose a new passphrase and get a new code.",
+    "recoveryCode": "Recovery code",
+    "newPassphrase": "New passphrase",
+    "recover": "Get back in",
+    "recovering": "Checking…",
+    "backToSignIn": "Back to sign in"
   },
   "header": {
     "copyCode": "Copy room code",
@@ -76,7 +88,8 @@
     "deleteMessage": "Could not delete that message. Try again.",
     "deleteOffline": "You're offline. Try again when you are back.",
     "editOffline": "You're offline. Try again when you are back.",
-    "editMessage": "Could not save the edit. Try again."
+    "editMessage": "Could not save the edit. Try again.",
+    "recover": "Could not recover. Check the account name and the recovery code."
   },
   "messages": {
     "label": "Messages",
