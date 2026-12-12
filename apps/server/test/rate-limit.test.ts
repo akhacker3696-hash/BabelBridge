@@ -19,6 +19,7 @@ import { createFakeProvider } from '../src/providers/index.js';
 import { createRoomEvictionHub } from '../src/realtime/eviction.js';
 import { attachRealtime, type RealtimeHandle } from '../src/realtime/server.js';
 import { createRateLimiter, DEFAULT_RATE_LIMITS } from '../src/security/rate-limit.js';
+import { createAccountService } from '../src/services/accounts.js';
 import { createMessageService } from '../src/services/messages.js';
 import { createMessageTranslationService } from '../src/services/message-translation.js';
 import { createRoomService } from '../src/services/rooms.js';
@@ -151,6 +152,7 @@ async function harness(limiter = generousLimiter()): Promise<Harness> {
     },
     tokens,
     users: createUserService({ store, tokens }),
+    accounts: createAccountService({ store, tokens, logger }),
     rooms,
     messages,
     eviction,
@@ -223,6 +225,30 @@ describe('REST rate limits', () => {
     expect(body.error.code).toBe('RATE_LIMITED');
     expect(body.error.details?.retryAfterMs).toBeGreaterThan(0);
     expect(third.headers.get('retry-after')).not.toBeNull();
+  });
+
+  it('stops recovery attempts past the per-IP cap', async () => {
+    const limiter = createRateLimiter({
+      limits: { recover: { limit: 2, windowMs: 900_000 }, auth: { limit: 100, windowMs: 60_000 } },
+    });
+    const { baseUrl } = await harness(limiter);
+
+    const attempt = () =>
+      post<{ error: { code: string } }>(baseUrl, '/api/auth/recover', {
+        handle: 'nobody',
+        recoveryCode: 'AAAA-AAAA-AAAA-AAAA',
+        newPassphrase: 'correct-horse-battery',
+      });
+
+    // An unknown handle is an honest 401; the third attempt never reaches the service.
+    const first = await attempt();
+    const second = await attempt();
+    const third = await attempt();
+
+    expect(first.status).toBe(401);
+    expect(second.status).toBe(401);
+    expect(third.status).toBe(429);
+    expect(third.body.error.code).toBe('RATE_LIMITED');
   });
 
   it('stops join attempts before they reach the store', async () => {

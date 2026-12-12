@@ -18,6 +18,7 @@ import { AppError } from '@babelbridge/shared';
 export type RateLimitScope =
   | 'connect'
   | 'auth'
+  | 'recover'
   | 'roomCreate'
   | 'join'
   | 'send'
@@ -35,6 +36,8 @@ export type RateLimits = Readonly<Record<RateLimitScope, RateLimitRule>>;
 export const DEFAULT_RATE_LIMITS: RateLimits = {
   connect: { limit: 10, windowMs: 60_000 },
   auth: { limit: 10, windowMs: 60_000 },
+  // Recovery is a credential guess with no token in hand: 5 per 15 min per IP.
+  recover: { limit: 5, windowMs: 900_000 },
   roomCreate: { limit: 5, windowMs: 3_600_000 },
   join: { limit: 20, windowMs: 60_000 },
   send: { limit: 10, windowMs: 10_000 },

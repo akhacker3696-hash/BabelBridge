@@ -99,8 +99,9 @@ L/M/H = likelihood/impact.
 - **Recovery codes (P6 6.3 follow-up).** One code per account, 80 bits from `randomBytes`, shown
   once and stored only as a scrypt hash. `/api/auth/recover` answers `AUTH_BAD_CREDENTIALS` for a
   wrong code and an unknown handle alike, runs one `scrypt` either way, replaces both secrets and
-  revokes every session. A used code is dead. There is no rate limit specific to recovery yet; the
-  code's 80 bits are why that is tolerable, not why it is finished.
+  revokes every session. A used code is dead. Recovery is capped at 5 attempts per 15 minutes per
+  IP (`rl:recover:{ip}`), so the code's 80 bits are not the only thing between a guesser and an
+  account.
 - **Accounts (P6 6.3, ADR-018).** The passphrase is stored only as `scrypt$N$r$p$salt$hash`
   (`node:crypto`, N=16384/r=8/p=1, 64-byte key, 16-byte random salt, compared with
   `timingSafeEqual`). Sign-in always runs one `scrypt` — against a dummy hash when the handle is
@@ -298,6 +299,7 @@ copy for each. A user who cannot tell whether text is translated cannot trust th
 |-------|-----|-------|--------|-----------|
 | Socket connect | `rl:conn:{ip}` | 10 | 60 s | handshake `RATE_LIMITED` |
 | Guest auth | `rl:auth:{ip}` | 10 | 60 s | 429 |
+| Account recovery | `rl:recover:{ip}` | 5 | 900 s | 429 |
 | Room create | `rl:room:{userId}` | 5 | 3600 s | 429 |
 | Join attempt | `rl:join:{ip}` | 20 | 60 s | `RATE_LIMITED` (identical for good/bad codes) |
 | Message send | `rl:send:{userId}` | 10 | 10 s | `RATE_LIMITED` + `retryAfterMs` |

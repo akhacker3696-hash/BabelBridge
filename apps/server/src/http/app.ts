@@ -118,6 +118,8 @@ export function createApp(deps: AppDeps): Express {
   // Sign-in and sign-up share the guest allowance: both are credential attempts (C-08).
   app.use('/api/auth/sign-in', rateLimit(rateLimiter, 'auth'));
   app.use('/api/auth/sign-up', rateLimit(rateLimiter, 'auth'));
+  // Recovery has no token to key on, so it gets its own tighter per-IP allowance (docs/05 §5).
+  app.use('/api/auth/recover', rateLimit(rateLimiter, 'recover'));
   app.use(
     '/api/auth',
     authRoutes({

@@ -13,6 +13,7 @@ export function generousLimiter(): RateLimiter {
     limits: {
       connect: NEVER,
       auth: NEVER,
+      recover: NEVER,
       roomCreate: NEVER,
       join: NEVER,
       send: NEVER,
