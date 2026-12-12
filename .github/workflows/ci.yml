@@ -1,0 +1,34 @@
+# Phase 0 task 0.8: typecheck, lint and the unit suite on every push and pull request.
+#
+# No services and no secrets: every suite builds the memory store and the fake provider
+# (docs/08 §3.2, §9), so CI needs no Postgres, no Redis and no provider key.
+# The Playwright golden path is not here: it boots both dev servers and needs a browser
+# download, so it stays a local pre-demo gate (docs/08 §4).
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test:unit

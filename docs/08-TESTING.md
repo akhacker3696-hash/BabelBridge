@@ -121,7 +121,7 @@ and `PROVIDER=fake` — the fake answers `[target] text`, so "translated" is una
 and `playwright.config.ts` starts both dev servers itself. Chromium is installed once per machine
 (`bun x playwright install chromium`); traces and screenshots of a failure land in `test-results/`.
 
-There is no CI yet (README P0), so this is a local pre-demo gate, not a merge gate.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint and the unit suite, but not this spec: it needs a browser download and both dev servers. The golden path is a local pre-demo gate, not a merge gate.
 
 **Measured 2026-12-09** (cold start, no dev server running, `memory` store): three consecutive green
 runs, whole-command times 20.9 s and 10.4 s, spec body 3.5 s / 3.1 s. Each run kills the servers it
