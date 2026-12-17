@@ -22,9 +22,22 @@ export type CacheKeyInput = {
   readonly sourceLang: string;
   readonly targetLang: string;
   readonly text: string;
+  /** The room's glossary: the same text under a different list is a different result. */
+  readonly glossary?: readonly string[];
 };
 
+/**
+ * The digest covers the text and, when the room has one, its glossary. A room without
+ * terms hashes exactly as before, so existing entries stay valid (docs/07 §4.1).
+ */
+function digestOf(input: CacheKeyInput): string {
+  const terms = input.glossary ?? [];
+  if (terms.length === 0) return hashText(input.text);
+  // Sorted: the owner's list order must not create a second key for the same meaning.
+  return hashText(`${input.text}\u0000${[...terms].sort().join('\u0000')}`);
+}
+
 export function translationCacheKey(input: CacheKeyInput): string {
-  const digest = hashText(input.text);
+  const digest = digestOf(input);
   return `bb:tr:${TRANSLATION_CACHE_VERSION}:${input.provider}:${input.sourceLang}:${input.targetLang}:${digest}`;
 }

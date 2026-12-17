@@ -8,6 +8,7 @@ import {
   normalizeText,
   isSupportedLanguage,
   getLanguage,
+  LANGUAGES,
   AppError,
 } from '@babelbridge/shared';
 
@@ -159,9 +160,20 @@ describe('language table', () => {
     expect(getLanguage('en')?.dir).toBe('ltr');
   });
 
-  it('records where DeepL cannot serve a language', () => {
-    expect(getLanguage('ar')?.deepl).toBeNull();
-    expect(getLanguage('ja')?.deepl).toBe('JA');
+  it('maps every supported language to a DeepL target code', () => {
+    for (const [code, deepl] of [
+      ['ar', 'AR'],
+      ['he', 'HE'],
+      ['hi', 'HI'],
+      ['th', 'TH'],
+      ['vi', 'VI'],
+      ['ja', 'JA'],
+    ] as const) {
+      expect(getLanguage(code)?.deepl).toBe(deepl);
+    }
+    for (const language of LANGUAGES) {
+      expect(language.deepl).not.toBeNull();
+    }
   });
 
   it('rejects unknown codes', () => {

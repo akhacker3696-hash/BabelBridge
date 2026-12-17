@@ -33,6 +33,10 @@ export const ERROR_CODES = [
   'HANDLE_TAKEN',
   'AUTH_BAD_CREDENTIALS',
   'SESSION_REVOKED',
+  // Additive in Phase 6.5 (moderation): the room and its owner have teeth.
+  'MUTED',
+  'ROOM_FULL',
+  'MEMBER_NOT_FOUND',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -63,6 +67,9 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   HANDLE_TAKEN: 409,
   AUTH_BAD_CREDENTIALS: 401,
   SESSION_REVOKED: 401,
+  MUTED: 403,
+  ROOM_FULL: 409,
+  MEMBER_NOT_FOUND: 404,
 };
 
 /**
@@ -95,6 +102,9 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   HANDLE_TAKEN: 'That name is already in use. Try another.',
   AUTH_BAD_CREDENTIALS: 'That name and passphrase do not match.',
   SESSION_REVOKED: 'You signed out of this session. Sign in again.',
+  MUTED: 'The room owner muted you. You cannot send messages right now.',
+  ROOM_FULL: 'That room is full. Ask the owner to make space.',
+  MEMBER_NOT_FOUND: 'That person is not in this room.',
 };
 
 export type ErrorBody = {

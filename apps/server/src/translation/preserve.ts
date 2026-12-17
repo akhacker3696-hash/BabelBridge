@@ -58,26 +58,54 @@ export type MaskedText = {
 
 /**
  * The literal text itself when it already contains every delimiter we would use — masking
- * with a token the author typed would make restoration ambiguous.
+ * with a token the author typed would make restoration ambiguous. Glossary terms count too:
+ * a term that contains `}}` next to a token would break restoration.
  */
 function chooseDelimiters(
-  text: string,
+  haystack: string,
 ): { readonly open: string; readonly close: string } | null {
   for (const candidate of OPENERS) {
-    if (!text.includes(candidate.open)) return candidate;
+    if (!haystack.includes(candidate.open)) return candidate;
   }
   return null;
 }
 
-export function maskPreserved(text: string): MaskedText {
-  const delimiters = chooseDelimiters(text);
+/** A glossary term is literal text, not a pattern (Phase 6.2). */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * One alternation for everything: preserved spans first, then the room's terms, longest
+ * first. Alternation, not two passes, so a term inside a code span or a URL is already
+ * consumed by the span and cannot leave a half-restored token behind.
+ */
+function maskPattern(terms: readonly string[]): RegExp {
+  const termSource = [...terms]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|');
+  const source =
+    termSource === ''
+      ? PRESERVED_SEGMENT_SOURCE
+      : `${PRESERVED_SEGMENT_SOURCE}|${termSource}`;
+  // `i` so a room term written "Zephyr" also protects a lowercase "zephyr".
+  return new RegExp(source, 'giu');
+}
+
+/**
+ * @param terms the room's glossary: words the provider must not translate at all
+ *   (FR-44, Phase 6.2). They are restored exactly as the owner spelled them.
+ */
+export function maskPreserved(text: string, terms: readonly string[] = []): MaskedText {
+  const delimiters = chooseDelimiters(`${text}\u0000${terms.join('\u0000')}`);
   if (delimiters === null) {
     return { masked: text, tokens: [], restore: (translated) => translated };
   }
 
   const { open, close } = delimiters;
   const tokens: string[] = [];
-  const masked = text.replace(new RegExp(PRESERVED_SEGMENT_SOURCE, 'gu'), (segment) => {
+  const masked = text.replace(maskPattern(terms), (segment) => {
     const token = `${open}${tokens.length}${close}`;
     tokens.push(segment);
     return token;

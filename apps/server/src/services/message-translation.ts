@@ -38,6 +38,10 @@ export function createMessageTranslationService(deps: {
       const sourceLang =
         original.detectedSourceLang ?? author?.language ?? DEFAULT_LANGUAGE;
 
+      // The room's terms apply here too, or switching one message to another language
+      // would translate what the room decided to keep (FR-44).
+      const glossary = await store.listGlossaryTerms(original.roomId);
+
       try {
         const result = await translation.translateOne(
           {
@@ -45,6 +49,9 @@ export function createMessageTranslationService(deps: {
             text: original.text,
             sourceLang,
             targetLang: input.targetLang,
+            glossary,
+            // The room may name its own translator (Phase 6.6).
+            roomId: original.roomId,
           },
           // The reader who asked pays for this call (FR-28).
           { userId: user.id, isGuest: user.isGuest },

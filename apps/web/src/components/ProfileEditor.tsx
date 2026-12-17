@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStrings } from '../i18n';
 import { ApiError, patchMe } from '../lib/api';
 import { replaceSelf } from '../lib/chat-store';
+import { DevicesPanel } from './DevicesPanel';
 
 type Props = {
   readonly token: string;
@@ -64,7 +65,7 @@ export function ProfileEditor({ token, user, onSaved, onClose }: Props): JSX.Ele
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose();
       }}
-      className="absolute right-4 top-14 z-10 w-72 rounded-xl border border-neutral-200 bg-white p-4 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="absolute end-4 top-14 z-10 w-72 rounded-xl border border-neutral-200 bg-white p-4 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
       aria-label={strings.profile.label}
     >
       <label className="block">
@@ -119,6 +120,9 @@ export function ProfileEditor({ token, user, onSaved, onClose }: Props): JSX.Ele
           {strings.profile.cancel}
         </button>
       </div>
+
+      {/* Only an account has sessions; a guest has nothing to show (ADR-018). */}
+      {!user.isGuest && <DevicesPanel token={token} />}
     </form>
   );
 }

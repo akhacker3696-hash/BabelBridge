@@ -15,6 +15,7 @@ import {
   type EditMessageResultDto,
   type MemberRole,
   type MessageDto,
+  type MessageEditsDto,
   type MessagePageDto,
   type SendMessageInput,
   type SendMessageResultDto,
@@ -64,6 +65,11 @@ export type MessageService = {
    * described the old text, and returns the row the broadcast and re-fan-out need.
    */
   editMessage(user: SessionUser, input: EditMessageInput): Promise<EditMessageResultDto>;
+  /**
+   * Every replaced version of one message, oldest first (FR-43). Any member of the room
+   * may read it: the point is that nobody has to trust the author.
+   */
+  listEdits(userId: string, roomId: string, messageId: string): Promise<MessageEditsDto>;
   requireMember(userId: string, roomId: string): Promise<MemberRole>;
   /**
    * The stored original, for an on-demand translation. Membership is checked against the
@@ -142,6 +148,8 @@ export function createMessageService(deps: {
 
     async editMessage(user, input) {
       await requireMember(user.id, input.roomId);
+      // An edit is a new broadcast to everyone, so a mute covers it too (FR-46).
+      if (await store.isMuted(input.roomId, user.id)) throw new AppError('MUTED');
 
       const record = await store.findMessageById(input.messageId);
       if (record === null || record.roomId !== input.roomId) {
@@ -166,9 +174,28 @@ export function createMessageService(deps: {
       return { message: toMessageDto(updated) };
     },
 
+    async listEdits(userId, roomId, messageId) {
+      await requireMember(userId, roomId);
+
+      const record = await store.findMessageById(messageId);
+      // The room in the URL must be the message's own room, or the check above proves
+      // nothing about this message.
+      if (record === null || record.roomId !== roomId) throw new AppError('MESSAGE_NOT_FOUND');
+
+      const edits = await store.listMessageEdits(messageId);
+      return {
+        edits: edits.map((edit) => ({
+          text: edit.text,
+          editedAt: edit.editedAt.toISOString(),
+        })),
+      };
+    },
+
     async send(user, input) {
       const startedAt = Date.now();
       await requireMember(user.id, input.roomId);
+      // Before idempotency: a muted member's retry must fail the same way as a new send.
+      if (await store.isMuted(input.roomId, user.id)) throw new AppError('MUTED');
 
       // Fast path. If the key points at a row that no longer exists, fall through
       // instead of trusting the key: the database is the authority.
@@ -195,8 +222,9 @@ export function createMessageService(deps: {
         clientId: input.clientId,
         seq,
         text: input.text,
-        // Detection is the provider's job in P2; do not claim a client hint is detection.
-        detectedSourceLang: null,
+        // The sender's language is the source the fan-out translates from. Store it on the
+        // message so it stays fixed across edits, even if the profile language changes (6.4).
+        detectedSourceLang: user.language,
       });
 
       if (!created) return duplicateOf(record, input.roomId, user.id);

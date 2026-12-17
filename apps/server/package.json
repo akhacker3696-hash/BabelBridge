@@ -12,6 +12,7 @@
     "test": "bun x vitest run",
     "test:watch": "bun x vitest",
     "load:smoke": "bun x tsx scripts/load-smoke.ts",
+    "verify:durable": "bun x tsx scripts/verify-durable.ts",
     "db:generate": "bun x prisma generate",
     "db:migrate": "bun x prisma migrate dev",
     "db:studio": "bun x prisma studio"

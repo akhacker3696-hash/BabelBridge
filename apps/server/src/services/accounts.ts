@@ -12,6 +12,7 @@ import {
   type ClaimAccountInput,
   type RecoverAccountInput,
   type SessionDto,
+  type SessionInfoDto,
   type SessionUser,
   type SignInInput,
   type SignUpInput,
@@ -33,6 +34,10 @@ export type AccountService = {
   /** Forgot the passphrase: the code buys one reset, and a fresh code comes back. */
   recover(input: RecoverAccountInput): Promise<AccountSessionDto>;
   signOutEverywhere(userId: string): Promise<void>;
+  /** The caller's live sign-ins, newest first, with the current one marked. */
+  listSessions(userId: string, currentSid: string | undefined): Promise<SessionInfoDto[]>;
+  /** Revokes one device. A session that is not the caller's is a 404, never a 403. */
+  revokeSession(userId: string, sessionId: string): Promise<void>;
 };
 
 export function createAccountService(deps: {
@@ -174,6 +179,22 @@ export function createAccountService(deps: {
     async signOutEverywhere(userId) {
       await store.revokeUserSessions(userId);
       logger.info('account.signed_out', { userId });
+    },
+
+    async listSessions(userId, currentSid) {
+      const rows = await store.listSessions(userId);
+      return rows.map((row) => ({
+        sid: row.id,
+        createdAt: row.createdAt.toISOString(),
+        current: row.id === currentSid,
+      }));
+    },
+
+    async revokeSession(userId, sessionId) {
+      const revoked = await store.revokeSession(userId, sessionId);
+      // Same answer for "not yours" and "already gone": the sid is not a probe target.
+      if (!revoked) throw new AppError('NOT_FOUND');
+      logger.info('account.session_revoked', { userId });
     },
   };
 }

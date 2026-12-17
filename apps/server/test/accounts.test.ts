@@ -13,6 +13,7 @@ import {
   type GuestSessionDto,
   type MeDto,
   type SessionDto,
+  type SessionInfoDto,
 } from '@babelbridge/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTokenService } from '../src/auth/tokens.js';
@@ -22,6 +23,7 @@ import { createLogger } from '../src/logger.js';
 import { createAccountService } from '../src/services/accounts.js';
 import { createMessageService } from '../src/services/messages.js';
 import { createRoomService } from '../src/services/rooms.js';
+import { createGlossaryService } from '../src/services/glossary.js';
 import { createUserService } from '../src/services/users.js';
 import {
   createMemoryIdempotency,
@@ -65,6 +67,7 @@ beforeAll(async () => {
     users: createUserService({ store, tokens }),
     accounts: createAccountService({ store, tokens, logger }),
     rooms: createRoomService({ store }),
+    glossary: createGlossaryService({ store }),
     messages: createMessageService({
       store,
       sequence: createMemorySequence(),
@@ -378,6 +381,95 @@ describe('recovery codes', () => {
     expect(malformed.status).toBe(400);
     expect(short.body.error.code).toBe('VALIDATION_ERROR');
     expect(malformed.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('devices (per-session sign-out)', () => {
+  type SessionsBody = { sessions: SessionInfoDto[] };
+
+  const currentSidOf = (body: SessionsBody): string | undefined =>
+    body.sessions.find((session) => session.current)?.sid;
+
+  it('lists both live sessions and marks a different one for each caller', async () => {
+    const first = await signUp('devices_a');
+    const second = await signIn('devices_a');
+
+    const fromFirst = await call<SessionsBody>('/api/me/sessions', { token: first.token });
+    const fromSecond = await call<SessionsBody>('/api/me/sessions', { token: second.token });
+
+    expect(fromFirst.status).toBe(200);
+    expect(fromFirst.body.sessions).toHaveLength(2);
+    expect(fromFirst.body.sessions.filter((session) => session.current)).toHaveLength(1);
+    expect(fromSecond.body.sessions).toHaveLength(2);
+    expect(currentSidOf(fromFirst.body)).not.toBe(currentSidOf(fromSecond.body));
+  });
+
+  it('revokes one device and leaves the caller signed in', async () => {
+    const first = await signUp('devices_b');
+    const second = await signIn('devices_b');
+    const listed = await call<SessionsBody>('/api/me/sessions', { token: first.token });
+    const otherSid = listed.body.sessions.find((session) => !session.current)?.sid;
+    expect(otherSid).toBeTypeOf('string');
+
+    const revoked = await call<null>(`/api/me/sessions/${String(otherSid)}/revoke`, {
+      method: 'POST',
+      token: first.token,
+    });
+    expect(revoked.status).toBe(204);
+
+    // The other device's token is dead; the caller's own session still works.
+    const dead = await call<ErrorBody>('/api/me', { token: second.token });
+    expect(dead.status).toBe(401);
+    expect(dead.body.error.code).toBe('SESSION_REVOKED');
+    expect((await call<MeDto>('/api/me', { token: first.token })).status).toBe(200);
+
+    // The list no longer offers it, and revoking it again is a miss.
+    const after = await call<SessionsBody>('/api/me/sessions', { token: first.token });
+    expect(after.body.sessions).toHaveLength(1);
+    const again = await call<ErrorBody>(`/api/me/sessions/${String(otherSid)}/revoke`, {
+      method: 'POST',
+      token: first.token,
+    });
+    expect(again.status).toBe(404);
+  });
+
+  it("refuses another account's session id with 404", async () => {
+    const owner = await signUp('devices_owner');
+    const stranger = await signUp('devices_stranger');
+    const strangerList = await call<SessionsBody>('/api/me/sessions', { token: stranger.token });
+    const strangerSid = strangerList.body.sessions[0]?.sid;
+    expect(strangerSid).toBeTypeOf('string');
+
+    const attempt = await call<ErrorBody>(`/api/me/sessions/${String(strangerSid)}/revoke`, {
+      method: 'POST',
+      token: owner.token,
+    });
+    expect(attempt.status).toBe(404);
+    expect(attempt.body.error.code).toBe('NOT_FOUND');
+    // The stranger is untouched.
+    expect((await call<MeDto>('/api/me', { token: stranger.token })).status).toBe(200);
+  });
+
+  it('rejects a session id that is not a UUID', async () => {
+    const owner = await signUp('devices_uuid');
+    const bad = await call<ErrorBody>('/api/me/sessions/not-a-uuid/revoke', {
+      method: 'POST',
+      token: owner.token,
+    });
+
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('answers an empty list for a guest, who has no session rows', async () => {
+    const guest = await call<GuestSessionDto>('/api/auth/guest', {
+      method: 'POST',
+      body: { displayName: 'Visitor', language: 'en' },
+    });
+    const listed = await call<SessionsBody>('/api/me/sessions', { token: guest.body.token });
+
+    expect(listed.status).toBe(200);
+    expect(listed.body.sessions).toEqual([]);
   });
 });
 

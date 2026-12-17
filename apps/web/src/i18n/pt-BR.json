@@ -2,12 +2,14 @@
   "app": {
     "name": "SignBridge",
     "tagline": "Escreva no seu idioma. Cada pessoa lê no dela.",
-    "about": "As mensagens são traduzidas no nosso servidor, nunca no seu navegador, e o original do remetente fica sempre a um clique. Esta versão usa um tradutor de teste, então o resultado vem marcado e não é natural.",
+    "about": "As mensagens são traduzidas no nosso servidor, nunca no seu navegador, e o original do remetente fica sempre a um clique.",
     "footer": "Traduzido no nosso servidor a partir do texto original. Sem criptografia de ponta a ponta."
   },
   "common": {
     "dismiss": "Fechar",
     "yourLanguage": "seu idioma",
+    "uiLanguage": "Idioma da interface",
+    "uiLanguageAuto": "Seguir meu idioma",
     "someone": "Alguém"
   },
   "join": {
@@ -69,7 +71,8 @@
     "connecting": "Conectando",
     "offline": "Offline",
     "notConnectedTitle": "Sem conexão",
-    "leave": "Sair da sala"
+    "leave": "Sair da sala",
+    "more": "Mais opções"
   },
   "banner": {
     "connecting": "Conectando…",
@@ -111,10 +114,16 @@
     "editSave": "Salvar",
     "editSaving": "Salvando…",
     "edited": "Editada",
+    "editsTitle": "Versões anteriores",
+    "editsLoading": "Carregando…",
+    "editsNone": "Nenhuma versão anterior foi guardada.",
+    "editsFailed": "Não foi possível carregar as versões anteriores.",
     "sending": "Enviando…",
     "queued": "Será enviada quando você estiver online.",
     "notSent": "Não enviada.",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "report": "Denunciar",
+    "reported": "Denunciada"
   },
   "presence": {
     "label": "Pessoas nesta sala",
@@ -131,6 +140,7 @@
     "send": "Enviar",
     "tooLong": "{max} caracteres no máximo",
     "counter": "{used}/{max}",
+    "muted": "O dono da sala silenciou você. Agora você não pode enviar mensagens.",
     "hint": "Enter envia · Shift+Enter quebra a linha"
   },
   "rooms": {
@@ -146,13 +156,68 @@
     "owner": "dono",
     "member": "membro"
   },
+  "glossary": {
+    "open": "Glossário",
+    "title": "Glossário da sala",
+    "readOnly": "Só o dono da sala muda esta lista; todo membro pode ler.",
+    "placeholder": "BabelBridge\nZephyr",
+    "loading": "Carregando…",
+    "loadFailed": "Não foi possível carregar o glossário.",
+    "save": "Salvar",
+    "empty": "Ainda não há termos.",
+    "openTitle": "As palavras da sala, fora da tradução",
+    "hint": "Estas palavras nunca são traduzidas. Um termo por linha, até 50.",
+    "saving": "Salvando…",
+    "saved": "Salvo.",
+    "saveFailed": "Não foi possível salvar o glossário."
+  },
+  "settings": {
+    "open": "Tradução",
+    "title": "Tradução",
+    "loadFailed": "Não foi possível carregar as configurações de tradução.",
+    "feedback": "Traduções marcadas como erradas",
+    "loading": "Carregando…",
+    "noFeedback": "Nenhuma tradução foi marcada.",
+    "wrong": "Está errado",
+    "wrongSent": "Obrigado, avisamos",
+    "wrongFailed": "Não foi possível enviar o aviso. Tente de novo."
+  },
+  "devices": {
+    "title": "Sessões ativas",
+    "thisDevice": "este dispositivo",
+    "signOut": "Sair",
+    "loading": "Carregando…",
+    "none": "Nenhum outro dispositivo.",
+    "failed": "Não foi possível carregar seus dispositivos."
+  },
   "profile": {
     "label": "Seu perfil",
     "yourName": "Seu nome",
     "youReadAndWriteIn": "Você lê e escreve em",
     "note": "As mensagens novas chegam no seu idioma. As antigas ficam como estão.",
     "save": "Salvar",
-    "saving": "Salvando…",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "saving": "Salvando…"
+  },
+  "moderation": {
+    "open": "Moderação",
+    "title": "Moderação",
+    "members": "Quem pode falar",
+    "muted": "silenciado",
+    "mute": "Silenciar",
+    "unmute": "Permitir falar",
+    "reports": "Mensagens denunciadas",
+    "noMembers": "Ainda não há mais ninguém na sala.",
+    "noReports": "Nenhuma mensagem foi denunciada.",
+    "loading": "Carregando…",
+    "loadFailed": "Não foi possível carregar a moderação.",
+    "reportFailed": "Não foi possível enviar a denúncia.",
+    "reasons": {
+      "spam": "Spam",
+      "abuse": "Abuso",
+      "offensive": "Ofensivo",
+      "other": "Outro"
+    },
+    "saveFailed": "Não foi possível mudar essa pessoa."
   }
 }

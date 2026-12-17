@@ -147,12 +147,12 @@ describe('message:send', () => {
     ).rejects.toMatchObject({ code: 'ROOM_NOT_MEMBER' });
   });
 
-  it('stores the original text untouched and claims no detected language in P1', async () => {
+  it('stores the original text untouched and keeps the sender language as the source language', async () => {
     const text = '  Olá\nmundo  ';
     const outcome = await fixture.messages.send(fixture.mira, payload(fixture.roomId, text));
 
     expect(outcome.message.text).toBe(text);
-    expect(outcome.message.detectedSourceLang).toBeNull();
+    expect(outcome.message.detectedSourceLang).toBe('pt-BR');
     expect(outcome.message.translations).toEqual({});
   });
 });
@@ -237,6 +237,20 @@ describe('message:edit', () => {
     expect(stored?.editedAt).toBeNull();
   });
 
+  it('keeps the message source language when the editing session uses another language', async () => {
+    const sent = await fixture.messages.send(fixture.mira, payload(fixture.roomId, 'first text'));
+
+    // Same author and message, but a session whose language changed after the send.
+    const edited = await fixture.messages.editMessage(
+      { ...fixture.mira, language: 'en' },
+      { roomId: fixture.roomId, messageId: sent.messageId, text: 'second text' },
+    );
+
+    expect(edited.message.detectedSourceLang).toBe('pt-BR');
+    const [stored] = await fixture.store.listMessages(fixture.roomId, { limit: 50 });
+    expect(stored?.detectedSourceLang).toBe('pt-BR');
+  });
+
   it('refuses a message that was deleted', async () => {
     const sent = await fixture.messages.send(fixture.mira, payload(fixture.roomId, 'gone'));
     await fixture.messages.deleteMessage(fixture.mira, {
@@ -251,6 +265,91 @@ describe('message:edit', () => {
         text: 'too late',
       }),
     ).rejects.toMatchObject({ code: 'MESSAGE_NOT_FOUND' });
+  });
+});
+
+describe('message:edits (history)', () => {
+  let fixture: Fixture;
+
+  beforeEach(async () => {
+    fixture = await setup();
+  });
+
+  it('keeps every replaced version, oldest first, and leaves the current text out', async () => {
+    const sent = await fixture.messages.send(fixture.mira, payload(fixture.roomId, 'v1'));
+    await fixture.messages.editMessage(fixture.mira, {
+      roomId: fixture.roomId,
+      messageId: sent.messageId,
+      text: 'v2',
+    });
+    await fixture.messages.editMessage(fixture.mira, {
+      roomId: fixture.roomId,
+      messageId: sent.messageId,
+      text: 'v3',
+    });
+
+    // Any member may read it, not only the author.
+    const history = await fixture.messages.listEdits(
+      fixture.kenji.id,
+      fixture.roomId,
+      sent.messageId,
+    );
+    expect(history.edits.map((edit) => edit.text)).toEqual(['v1', 'v2']);
+    expect(history.edits.every((edit) => !Number.isNaN(Date.parse(edit.editedAt)))).toBe(true);
+  });
+
+  it('answers an empty list before the first edit', async () => {
+    const sent = await fixture.messages.send(fixture.mira, payload(fixture.roomId, 'never edited'));
+
+    expect(await fixture.messages.listEdits(fixture.kenji.id, fixture.roomId, sent.messageId)).toEqual({
+      edits: [],
+    });
+  });
+
+  it('refuses a non-member, another room and an unknown message', async () => {
+    const sent = await fixture.messages.send(fixture.mira, payload(fixture.roomId, 'v1'));
+    await fixture.messages.editMessage(fixture.mira, {
+      roomId: fixture.roomId,
+      messageId: sent.messageId,
+      text: 'v2',
+    });
+    const other = await fixture.store.createRoomWithOwner({
+      name: 'Other',
+      code: 'OTHER999',
+      defaultLanguage: 'en',
+      ownerId: fixture.mira.id,
+    });
+
+    await expect(
+      fixture.messages.listEdits(fixture.outsider.id, fixture.roomId, sent.messageId),
+    ).rejects.toMatchObject({ code: 'ROOM_NOT_MEMBER' });
+
+    // The room in the URL must be the message's own room, or the membership check is useless.
+    await expect(
+      fixture.messages.listEdits(fixture.mira.id, other.id, sent.messageId),
+    ).rejects.toMatchObject({ code: 'MESSAGE_NOT_FOUND' });
+
+    await expect(
+      fixture.messages.listEdits(fixture.mira.id, fixture.roomId, randomUUID()),
+    ).rejects.toMatchObject({ code: 'MESSAGE_NOT_FOUND' });
+  });
+
+  it('goes with the message when it is deleted', async () => {
+    const sent = await fixture.messages.send(fixture.mira, payload(fixture.roomId, 'v1'));
+    await fixture.messages.editMessage(fixture.mira, {
+      roomId: fixture.roomId,
+      messageId: sent.messageId,
+      text: 'v2',
+    });
+    await fixture.messages.deleteMessage(fixture.mira, {
+      roomId: fixture.roomId,
+      messageId: sent.messageId,
+    });
+
+    await expect(
+      fixture.messages.listEdits(fixture.kenji.id, fixture.roomId, sent.messageId),
+    ).rejects.toMatchObject({ code: 'MESSAGE_NOT_FOUND' });
+    expect(await fixture.store.listMessageEdits(sent.messageId)).toEqual([]);
   });
 });
 

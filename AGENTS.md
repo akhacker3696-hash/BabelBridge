@@ -69,8 +69,10 @@ npm run test:unit        # narrow with `-- <pattern>` when possible
 npm run test:e2e         # golden path; Chromium once: bun x playwright install chromium
 ```
 
-`npm run test:service` does not exist: no test drives the Postgres or Redis adapters yet, so every
-suite builds the memory store and needs no Docker (`09 §3.2`). Do not report it as run.
+`npm run test:service` does not exist: no automated test drives the Postgres or Redis adapters, so
+every suite builds the memory store and needs no Docker (`09 §3.2`). The manual script
+`verify:durable` does drive them against a live server (`09 §3.2b`). Do not report `test:service`
+as run.
 
 Report the exact command and its result. Never claim a check passed without running it.
 

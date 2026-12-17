@@ -34,6 +34,7 @@ import type { AppConfig } from '../config.js';
 import { allowedOrigins } from '../http/origins.js';
 import type { Logger } from '../logger.js';
 import type { MessageService } from '../services/messages.js';
+import { clientIp } from '../security/client-ip.js';
 import { assertWithinLimit, createRateLimiter, type RateLimiter } from '../security/rate-limit.js';
 import type { MessageTranslationService } from '../services/message-translation.js';
 import type { RoomService } from '../services/rooms.js';
@@ -144,12 +145,21 @@ function failure(error: unknown, logger: Logger): Ack<never> {
 }
 
 export async function attachRealtime(deps: RealtimeDeps): Promise<RealtimeHandle> {
+  const origins = allowedOrigins(deps.config.appOrigin, deps.config.appEnv);
   const io: ChatServer = new Server(deps.httpServer, {
     path: '/socket.io',
     // Explicit origin list, never `*` (C-18, AI9).
     cors: {
-      origin: allowedOrigins(deps.config.appOrigin, deps.config.appEnv),
+      origin: origins,
       methods: ['GET', 'POST'],
+    },
+    // The cors option only guards HTTP polling. Browsers send Origin on the WebSocket
+    // upgrade too, so check it here as well; a client with no Origin header (native
+    // tools, server tests) still has to present a valid token.
+    allowRequest: (req, callback) => {
+      const origin = req.headers.origin;
+      if (origin === undefined || origins.includes(origin)) callback(null, true);
+      else callback('origin not allowed', false);
     },
     maxHttpBufferSize: 32 * 1024,
   });
@@ -231,7 +241,11 @@ export async function attachRealtime(deps: RealtimeDeps): Promise<RealtimeHandle
         // Before the token: a handshake flood should not cost a JWT verification each.
         const decision = rateLimiter.check(
           'connect',
-          socket.handshake.address === '' ? 'unknown' : socket.handshake.address,
+          clientIp(
+            socket.handshake.address,
+            socket.handshake.headers['x-forwarded-for'],
+            deps.config.trustProxy,
+          ),
         );
         if (!decision.allowed) {
           throw new AppError('RATE_LIMITED', undefined, {
@@ -273,6 +287,16 @@ export async function attachRealtime(deps: RealtimeDeps): Promise<RealtimeHandle
           // `user` is the socket's sender: they are the one whose message causes the calls.
           authorId: user.id,
           authorIsGuest: user.isGuest,
+          // Long messages reach the reader sentence by sentence (FR-48). The final event
+          // below still carries the whole text, so a lost partial only costs a wait.
+          onPartial: (targetLang, text) => {
+            io.to(roomKey(input.roomId)).emit('message:partial', {
+              messageId: input.message.id,
+              roomId: input.roomId,
+              targetLang,
+              text,
+            });
+          },
         });
 
         const hasTranslations = Object.keys(result.translations).length > 0;
@@ -541,9 +565,12 @@ export async function attachRealtime(deps: RealtimeDeps): Promise<RealtimeHandle
           logger.info('message.edit_broadcast', { roomId: input.roomId, seq: result.message.seq });
 
           // The old translations are gone, so every reader language is translated again.
+          // Re-translate from the message's own source language, not the editor's profile
+          // language: a profile change after sending must not change how an old message is
+          // translated (6.4). Rows written before the language was stored fall back to it.
           void deliverTranslations({
             message: result.message,
-            sourceLang: user.language,
+            sourceLang: result.message.detectedSourceLang ?? user.language,
             roomId: input.roomId,
           });
         } catch (error) {

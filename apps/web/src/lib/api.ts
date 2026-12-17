@@ -7,10 +7,19 @@ import type {
   AccountSessionDto,
   GuestSessionDto,
   MeDto,
+  MessageEditsDto,
+  MemberMuteDto,
   MessagePageDto,
+  ProviderPreference,
+  ReportReason,
+  RoomGlossaryDto,
+  RoomReportsDto,
   RoomMembersDto,
+  RoomSettingsDto,
   RoomSummaryDto,
+  RoomTranslationReportsDto,
   SessionDto,
+  SessionInfoDto,
 } from '@babelbridge/shared';
 
 export class ApiError extends Error {
@@ -100,6 +109,23 @@ export function claimAccount(
   return request<AccountSessionDto>('/api/auth/claim', { method: 'POST', token, body: input });
 }
 
+/** The account's live sign-ins, newest first, with the current one marked. */
+export function listSessions(token: string): Promise<{ sessions: SessionInfoDto[] }> {
+  return request('/api/me/sessions', { token });
+}
+
+/** Revokes one device. The caller's own session is not offered in the UI. */
+export async function revokeSession(token: string, sid: string): Promise<void> {
+  const response = await fetch(`/api/me/sessions/${encodeURIComponent(sid)}/revoke`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const error = readError(await response.json().catch(() => null));
+    throw new ApiError(response.status, error.code, error.message);
+  }
+}
+
 /** Revokes every session of this account; the token in hand stops working (ADR-018). */
 export async function signOut(token: string): Promise<void> {
   await fetch('/api/auth/sign-out', {
@@ -154,6 +180,98 @@ export function patchMe(
 }
 
 /** Removes membership; the room and its history stay for everyone else (FR-08). */
+/** Owner only: stops or allows one member's messages (FR-46). */
+export function setMemberMuted(
+  token: string,
+  roomId: string,
+  userId: string,
+  muted: boolean,
+): Promise<MemberMuteDto> {
+  return request(`/api/rooms/${roomId}/members/${userId}/mute`, {
+    token,
+    method: 'PUT',
+    body: { muted },
+  });
+}
+
+/** Any member may flag one message; flagging again changes nothing (FR-45). */
+export async function reportMessage(
+  token: string,
+  roomId: string,
+  messageId: string,
+  reason: ReportReason,
+): Promise<void> {
+  await request(`/api/rooms/${roomId}/messages/${messageId}/report`, {
+    token,
+    method: 'POST',
+    body: { reason },
+  });
+}
+
+/** Owner only: every flag in the room, newest first (FR-45). */
+export function fetchReports(token: string, roomId: string): Promise<RoomReportsDto> {
+  return request(`/api/rooms/${roomId}/reports`, { token });
+}
+
+/** The room's own words, which are never translated (FR-44). */
+export function fetchGlossary(token: string, roomId: string): Promise<RoomGlossaryDto> {
+  return request(`/api/rooms/${roomId}/glossary`, { token });
+}
+
+/** Owner only: the whole list replaces what the room had (FR-44). */
+export function saveGlossary(
+  token: string,
+  roomId: string,
+  terms: readonly string[],
+): Promise<RoomGlossaryDto> {
+  return request(`/api/rooms/${roomId}/glossary`, { token, method: 'PUT', body: { terms } });
+}
+
+/** The room's translator for new messages; members read the choice (Phase 6.6). */
+export function fetchRoomSettings(token: string, roomId: string): Promise<RoomSettingsDto> {
+  return request(`/api/rooms/${roomId}/settings`, { token });
+}
+
+/** Owner only; applies to messages sent from now on (Phase 6.6). */
+export function saveRoomProvider(
+  token: string,
+  roomId: string,
+  provider: ProviderPreference,
+): Promise<RoomSettingsDto> {
+  return request(`/api/rooms/${roomId}/settings`, { token, method: 'PUT', body: { provider } });
+}
+
+/** A reader flags one translation they read; a repeat flag changes nothing (Phase 6.6). */
+export async function reportTranslation(
+  token: string,
+  roomId: string,
+  messageId: string,
+  targetLang: string,
+): Promise<void> {
+  await request(`/api/rooms/${roomId}/messages/${messageId}/translation-report`, {
+    token,
+    method: 'POST',
+    body: { targetLang },
+  });
+}
+
+/** Owner only: every flagged translation, newest first (Phase 6.6). */
+export function fetchTranslationReports(
+  token: string,
+  roomId: string,
+): Promise<RoomTranslationReportsDto> {
+  return request(`/api/rooms/${roomId}/translation-reports`, { token });
+}
+
+/** Every earlier version of one message, oldest first (FR-43). */
+export function fetchMessageEdits(
+  token: string,
+  roomId: string,
+  messageId: string,
+): Promise<MessageEditsDto> {
+  return request(`/api/rooms/${roomId}/messages/${messageId}/edits`, { token });
+}
+
 export async function leaveRoom(token: string, roomId: string): Promise<void> {
   const response = await fetch(`/api/rooms/${roomId}/leave`, {
     method: 'POST',

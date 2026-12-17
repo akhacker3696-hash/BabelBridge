@@ -25,11 +25,15 @@ const TYPING_IDLE_MS = 2_500;
 type Props = {
   readonly roomId: string;
   readonly user: UserDto;
+  /** The owner muted me: the server refuses a send, so do not pretend it will work. */
+  readonly isMuted: boolean;
 };
 
-export function Composer({ roomId, user }: Props): JSX.Element {
+export function Composer({ roomId, user, isMuted }: Props): JSX.Element {
   const strings = useStrings();
   const [text, setText] = useState('');
+  /** A muted member's client learns the truth from the first refused send (FR-46). */
+  const [mutedNow, setMutedNow] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const typingSentAt = useRef(0);
   const idleTimer = useRef<number | null>(null);
@@ -116,6 +120,8 @@ export function Composer({ roomId, user }: Props): JSX.Element {
         // The bubble keeps the text so retry can reuse the same clientId (G6).
         markFailed(clientId);
         setError(response.error.message);
+        // The server says why; a mute is a state, so stop offering the textarea.
+        if (response.error.code === 'MUTED') setMutedNow(true);
       }
     });
 
@@ -130,6 +136,16 @@ export function Composer({ roomId, user }: Props): JSX.Element {
   };
 
   const nativeLanguage = getLanguage(user.language)?.nativeName ?? strings.common.yourLanguage;
+
+  if (isMuted || mutedNow) {
+    return (
+      <div className="border-t border-indigo-100/80 bg-neutral-50 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
+        <p role="status" className="mx-auto max-w-2xl text-center text-xs text-neutral-700 dark:text-neutral-300">
+          {strings.composer.muted}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="border-t border-indigo-100/80 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">

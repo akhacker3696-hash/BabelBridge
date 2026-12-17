@@ -61,11 +61,11 @@ describe('buildHealthReport', () => {
       ...baseInput,
       providers: [
         { name: 'deepl', ok: true },
-        { name: 'google', ok: false, detail: 'no credentials' },
+        { name: 'fake', ok: false, detail: 'no credentials' },
       ],
     });
 
-    expect(Object.keys(result.body.providers).sort()).toEqual(['deepl', 'google']);
+    expect(Object.keys(result.body.providers).sort()).toEqual(['deepl', 'fake']);
   });
 
   it('exposes operational limits outside production only', () => {

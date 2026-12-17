@@ -19,8 +19,8 @@ const MIRA = 'mira';
 const KENJI = 'kenji';
 
 const members: MemberDto[] = [
-  { userId: MIRA, displayName: 'Mira', language: 'pt-BR', role: 'owner', lastReadSeq: 0 },
-  { userId: KENJI, displayName: 'Kenji', language: 'ja', role: 'member', lastReadSeq: 0 },
+  { userId: MIRA, displayName: 'Mira', language: 'pt-BR', role: 'owner', lastReadSeq: 0, muted: false },
+  { userId: KENJI, displayName: 'Kenji', language: 'ja', role: 'member', lastReadSeq: 0, muted: false },
 ];
 
 function setup(): { presence: ReturnType<typeof createMemoryPresence>; advance: (ms: number) => void } {

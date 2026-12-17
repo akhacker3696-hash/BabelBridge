@@ -405,9 +405,69 @@ export function applyTranslations(
   });
 }
 
+/**
+ * A language that failed this pass (FR-48): any partial shown for it is dropped and the
+ * entry becomes `failed`, so the bubble shows the original with "translation unavailable"
+ * instead of a cut-off text the reader would take for the whole message.
+ */
+export function applyFailedTranslations(
+  messageId: string,
+  langs: readonly string[],
+): void {
+  const message = state.messages.find((row) => row.id === messageId);
+  if (message === undefined || langs.length === 0) return;
+
+  const translations = { ...message.translations };
+  let changed = false;
+  for (const lang of langs) {
+    if (translations[lang]?.status === 'failed') continue;
+    translations[lang] = { text: message.text, status: 'failed' };
+    changed = true;
+  }
+  if (!changed) return;
+
+  publish({
+    ...state,
+    messages: state.messages.map((row) =>
+      row.id === messageId ? { ...row, translations } : row,
+    ),
+  });
+}
+
 export function setConnection(connection: ConnectionState): void {
   if (state.connection === connection) return;
   publish({ ...state, connection });
+}
+
+/**
+ * One sentence group of a long message arrived (FR-48). Never shorten what the reader
+ * already has: a late part is older news than the final translation.
+ */
+export function applyPartial(messageId: string, targetLang: string, text: string): void {
+  const message = state.messages.find((row) => row.id === messageId);
+  if (message === undefined) return;
+  const current = message.translations[targetLang];
+  // A failure is a verdict, not a draft: a late part must not bring the truncated text back.
+  if (current?.status === 'failed') return;
+  if (current !== undefined && current.text.length >= text.length) return;
+  const translations = { ...message.translations, [targetLang]: { text, status: 'translated' as const } };
+  publish({
+    ...state,
+    messages: state.messages.map((row) =>
+      row.id === messageId ? { ...row, translations } : row,
+    ),
+  });
+}
+
+/** The owner changed a mute; my composer reads my own flag from this list (FR-46). */
+export function setMemberMuted(userId: string, muted: boolean): void {
+  if (!state.members.some((member) => member.userId === userId && member.muted !== muted)) return;
+  publish({
+    ...state,
+    members: state.members.map((member) =>
+      member.userId === userId ? { ...member, muted } : member,
+    ),
+  });
 }
 
 export function setError(error: string | null): void {

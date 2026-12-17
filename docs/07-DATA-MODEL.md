@@ -45,6 +45,7 @@ model Room {
   code            String   @unique @db.VarChar(12)   // join code, uppercase, unambiguous alphabet
   defaultLanguage String   @db.VarChar(10) @map("default_language")
   ownerId         String   @db.Uuid @map("owner_id")
+  provider        String   @default("default") @db.VarChar(16)  // 6.6: 'default' or a vendor
   createdAt       DateTime @default(now()) @map("created_at")
   archivedAt      DateTime? @map("archived_at")
 
@@ -62,6 +63,7 @@ model RoomMember {
   role        MemberRole @default(member)
   joinedAt    DateTime @default(now()) @map("joined_at")
   lastReadSeq BigInt   @default(0) @map("last_read_seq")   // FR-36, monotonic
+  mutedAt     DateTime? @map("muted_at")                   // FR-46: null means they may speak
 
   room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -94,11 +96,67 @@ model Message {
   @@map("messages")
 }
 
+// Phase 6.5 — one flag per member per message (FR-45). A repeat flag is the same row.
+model MessageReport {
+  messageId  String   @map("message_id") @db.Uuid
+  reporterId String   @map("reporter_id") @db.Uuid
+  reason     String   @db.VarChar(16)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, reporterId])
+  @@index([reporterId])
+  @@map("message_reports")
+}
+
+// Phase 6.6 — one reader's flag that a translation is wrong. The translation stays as
+// stored; the owner decides whether to act, usually by adding a glossary term.
+model TranslationReport {
+  messageId  String   @db.Uuid @map("message_id")
+  targetLang String   @db.VarChar(10) @map("target_lang")
+  reporterId String   @db.Uuid @map("reporter_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, targetLang, reporterId])
+  @@index([reporterId])
+  @@map("translation_reports")
+}
+
+// Phase 6.2 — the room's own terms, masked before translation (FR-44).
+model RoomGlossaryTerm {
+  roomId    String   @map("room_id") @db.Uuid
+  term      String   @db.VarChar(60)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, term])
+  @@map("room_glossary_terms")
+}
+
+// Phase 6.4 gap: one row per replaced version, so an edit hides nothing.
+model MessageEdit {
+  id         String   @id @default(uuid()) @db.Uuid
+  messageId  String   @map("message_id") @db.Uuid
+  text       String   @db.Text
+  editedAt   DateTime @map("edited_at")
+
+  message    Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, editedAt])   // oldest first, per message
+  @@map("message_edits")
+}
+
 model MessageTranslation {
   messageId  String   @db.Uuid @map("message_id")
   targetLang String   @db.VarChar(10) @map("target_lang")
   text       String   @db.Text
-  provider   String   @db.VarChar(16)          // 'deepl' | 'google'
+  provider   String   @db.VarChar(16)          // 'deepl' | 'fake'
   status     String   @db.VarChar(20)          // 'translated' | 'fallback'
   createdAt  DateTime @default(now()) @map("created_at")
 
@@ -115,6 +173,10 @@ model MessageTranslation {
   replace it, through `message:edit`, which sets `edited_at` (6.4). There is no `translatedText`
   column. Translations are derived rows and can be regenerated — and an edit **deletes** the
   translations of the old text so the re-fan-out can store fresh ones.
+- **`Message.detectedSourceLang` is the message's source language**, set at send to the sender's
+  language — the language the fan-out translates from. `message:edit` reuses it, so changing a
+  profile language never changes how an older message is translated (6.4, 2026-12-15). Rows written
+  before that date keep `null`; the edit path then falls back to the editor's session language.
 - `@@unique([authorId, clientId])` is the durability backstop for idempotency: even if the Redis key
   is lost (restart without persistence), the insert fails with a unique violation and the service
   returns the existing row.
@@ -197,8 +259,8 @@ Rules:
   pipeline). A key without a TTL is a memory leak with a schedule.
 - Cache values are JSON with an explicit `v` field so a schema change can be detected and ignored
   rather than crashing on parse.
-- `tr:v1:` includes the provider name: the same text may be cached twice (DeepL and Google) — that is
-  correct, because quality and codes differ.
+- `tr:v1:` includes the provider name. DeepL is the only real provider since ADR-020 (2026-12-16);
+  the prefix stays so a cached row can never be mistaken for another vendor's text.
 - Never cache a failure. Negative caching hides a recovering provider and burns nothing but trust.
 
 ### 4.1 Cache value shape
@@ -209,22 +271,41 @@ Rules:
 
 A parse failure or `v !== 1` is treated as a miss (and logged at `warn`, throttled).
 
+A long message (240+ characters) is translated sentence group by sentence group (FR-48), so its
+cache entries are keyed by each group's text, not by the whole message. A repeated long message is
+therefore still free: every group hits its own key. The history row stays the whole message.
+
+The key's digest is `sha256(text)`. When the room has a glossary, the digest is
+`sha256(text \u0000 term1 \u0000 term2 …)` with the terms sorted (Phase 6.2): the same text under
+a different list is a different translation, and a room with no terms keeps the exact key it
+had before, so an upgrade does not orphan the cache.
+
 ---
 
 ## 5. Retention and lifecycle
 
 | Data | Retention | Mechanism |
 |------|-----------|-----------|
-| Messages | `MESSAGE_RETENTION_DAYS` (default 30) | Daily job: `DELETE FROM messages WHERE created_at < now() - interval '30 days'` in batches of 5 000 |
+| Reports | With the message | `message_reports.message_id` cascades on message delete |
+| Glossary terms | With the room | `room_glossary_terms.room_id` cascades on room delete |
+| Translation flags | With the message | `translation_reports.message_id` cascades on message delete; an edit removes them with the translations they describe |
+| Messages | `MESSAGE_RETENTION_DAYS` (default 30) | Daily job (`services/retention.ts`): `DELETE … WHERE created_at < cutoff LIMIT 5 000`, repeated until a short batch; translations, edits, reports and translation flags cascade |
 | Translations | Tied to message (cascade) + 30 d Redis TTL | Cascade + TTL |
-| Empty rooms | 7 days after `archivedAt` | Job archives rooms with no messages in 7 d, deletes after 30 d |
+| Empty rooms | 7 days after `archivedAt` | Job archives rooms with no messages in 7 d, deletes 30 d after `archivedAt`; the delete removes memberships, messages and glossary terms by cascade |
 | Guest users | 30 days after `lastSeenAt`, no messages | Job |
 | Rate-limit keys | Window | TTL |
 | Budget counters | 40 days | TTL (keeps last month readable in `/healthz`) |
 
-- The retention job runs in the server process behind `ENABLE_RETENTION_JOB=true` (single instance
-  only, or use a Redis lock `job:retention` with `SET NX EX 3600` so two nodes do not race).
+- The retention job runs in the server process behind `ENABLE_RETENTION_JOB=true`. It runs
+  once at boot and then every 24 h; a running pass is never overlapped. It is safe on one
+  instance. Two instances need the Redis lock `job:retention` (`SET NX EX 3600`), which is
+  not implemented; enable the job on exactly one instance.
 - Deletion batches, never one giant transaction: a long lock on `messages` stalls the chat.
+  The batch loop stops when a pass returns fewer than 5 000 rows.
+- A guest who ever wrote a message is kept, even when idle: deleting the user would cascade
+  into history other members still read. `lastSeenAt` is set when the guest is created and
+  is not refreshed by activity in this build, so the 30-day guest rule effectively means
+  "30 days after joining, with no messages".
 
 ---
 

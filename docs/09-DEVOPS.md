@@ -11,7 +11,7 @@ during the hackathon.** Optimize for `docker compose up` and one command to run 
 
 | Environment | Purpose | Data | Providers |
 |-------------|---------|------|-----------|
-| `local` | Development, tests | Seeded, disposable | `fake` by default; real when `PROVIDER=deepl` |
+| `local` | Development, tests | Seeded, disposable | `fake` by default; real when `PROVIDER=deepl` (the only real translator) |
 | `preview` | Judge/demo URL | Seeded demo room | Real (budget-capped) |
 | `production` | Post-event | Real | Real (budget-capped, paid tier) |
 
@@ -38,15 +38,15 @@ Everything else must behave identically. If a feature only works in `local`, it 
 | `APP_ORIGIN` | yes | `http://localhost:5173` | Exact origin, no trailing slash. Used for CORS + CSP |
 | `HOST` | no | `127.0.0.1` | Bind address. `0.0.0.0` inside a container, never on a laptop |
 | `PORT` | no | `3001` | Server HTTP port |
+| `TRUST_PROXY` | no | `0` | Trusted reverse-proxy hops for per-IP limits. `0` ignores `X-Forwarded-For` (direct connection); set `1` behind one proxy (Render, nginx). Never more hops than you run |
+| `WEB_DIST` | no | — | Folder with the built SPA (`apps/web/dist`). When set, the server serves it on the same origin as the API and WebSocket. Unset = API only |
 | `DATABASE_URL` | yes | — | `postgresql://user:pass@host:5432/babelbridge` |
 | `REDIS_URL` | yes | — | `redis://:pass@host:6379/0` (password required) |
 | `STORE` | no | `postgres` | `postgres\|memory`. `memory` = in-process, local only, refused in production |
 | `JWT_SECRET` | yes | — | ≥ 32 bytes, random. Boot rejects `changeme`/`secret` |
-| `PROVIDER` | no | `deepl` | `deepl\|google\|fake` |
+| `PROVIDER` | no | `fake` | `deepl\|fake` (DeepL is the only real translator, ADR-020) |
 | `DEEPL_API_KEY` | if `PROVIDER=deepl` | — | Free keys end `:fx` ⇒ `api-free.deepl.com` |
-| `DEEPL_API_URL` | no | derived | Override for testing/self-hosted proxies |
-| `GOOGLE_PROJECT_ID` | if google | — | Needed only for the fallback |
-| `GOOGLE_APPLICATION_CREDENTIALS_JSON` | no | — | **Inline JSON**, not a file path (containers) |
+| `DEEPL_API_URL` | no | derived | Override for testing or a proxy |
 | `PROVIDER_TIMEOUT_MS` | no | `2500` | One provider call's deadline; then degrade + background retry |
 | `PROVIDER_BREAKER_FAILURES` | no | `5` | Consecutive failures that open the breaker |
 | `PROVIDER_BREAKER_OPEN_MS` | no | `30000` | Open window before one half-open probe |
@@ -55,15 +55,13 @@ Everything else must behave identically. If a feature only works in `local`, it 
 | `BUDGET_USER_MONTHLY_CHARS` | no | `50000` | Per registered user |
 | `BUDGET_GLOBAL_DAILY_CHARS` | no | `500000` | Hard stop for the whole deployment |
 | `MAX_MESSAGE_LENGTH` | no | `2000` | Mirrored in `packages/shared` |
-| `MESSAGE_RETENTION_DAYS` | no | `30` | Retention job |
-| `ENABLE_RETENTION_JOB` | no | `false` | True on exactly one instance |
+| `MESSAGE_RETENTION_DAYS` | no | `30` | Age at which messages, and then their room, are pruned |
+| `ENABLE_RETENTION_JOB` | no | `false` | Runs at boot then every 24 h; true on exactly one instance |
 | `LOG_LEVEL` | no | `info` | `debug\|info\|warn\|error` |
-| `SENTRY_DSN` | no | — | Optional; if set, errors are reported |
-| `VITE_API_URL` | web build | `http://localhost:3001` | Public; no secrets in `VITE_*` ever |
 
 Rules:
 
-- **Never** prefix a secret with `VITE_`. Vite inlines those into the client bundle.
+- The browser calls the API with relative URLs on the same origin, so there is no public API-URL build variable and no `VITE_*` variable. Do not add one for a secret.
 - Never read `process.env` outside `config.ts`. One validated object, imported everywhere.
 - Secrets are set in the hosting dashboard or `.env`, never committed. `.env` is gitignored;
   `.env.example` holds placeholders only.
@@ -149,8 +147,9 @@ finding. It is not a type-aware linter; if a rule ever needs types, propose ESLi
 `npm run test:service` has no home yet, and `AGENTS.md` now says so outright. There is no
 infra-backed suite — every test builds the memory store and ephemeral ports directly, and while
 `prisma-store.ts` and `redis-ports.ts` exist, no test drives them — so today a `test:service` would
-be an alias at best and a false claim at worst. It lands with the Postgres/Redis integration tests (P4, needs
-Docker); until then `npm run test:unit` **is** the whole server suite.
+be an alias at best and a false claim at worst. What exists instead is `verify:durable` (§3.2b), a
+manual check against a live Postgres + Redis; `npm run test:unit` remains the whole automated
+server suite.
 
 If boot fails with `PORT: Number must be greater than or equal to 1`, something in the **environment**
 is supplying `PORT=0`. `process.loadEnvFile` never overrides an existing variable, so an inherited
@@ -171,6 +170,39 @@ purpose because the Vite proxy targets 3001.
 > therefore call `bun x <tool>` instead of a bare binary name, which also works on macOS and Linux.
 > `npm run setup` builds the shared package and generates the Prisma client — `dev`, `build` and
 > `typecheck` all run it first.
+
+### 3.2a No Docker: local binaries (what this machine used)
+
+The durable path was verified on 2026-12-12 without Docker, using the official Windows PostgreSQL
+binaries and a Windows Redis build, both unpacked under `%TEMP%` and bound to 127.0.0.1 on
+non-default ports:
+
+```bash
+# PostgreSQL 16.4 binaries (unpacks to pgsql/bin)
+initdb -D data -U babel --pwfile pw.txt -E UTF8 --locale=C -A scram-sha-256
+pg_ctl -D data -l pg.log -o "-p 55432 -c listen_addresses=127.0.0.1" start
+createdb -h 127.0.0.1 -p 55432 -U babel babelbridge
+
+# Redis 5.0.14.1 for Windows
+redis-server --port 56379 --bind 127.0.0.1 --appendonly no --save ""
+
+# then, with DATABASE_URL and REDIS_URL exported:
+npm --prefix apps/server exec prisma migrate deploy   # all migrations
+STORE=postgres PROVIDER=fake APP_ENV=local PORT=3002 npm --prefix apps/server run dev
+BASE_URL=http://127.0.0.1:3002 npm --prefix apps/server run verify:durable
+```
+
+Redis 5 is enough for what the server uses today (`INCR`, `SET … EX`, `GET`, `DEL`); the production
+target is 7. Start `pg_ctl` in the background: killing the shell that owns it takes the server
+down with it, and Windows reports the crash as exception `0xC0000142`.
+
+### 3.2b `verify:durable` (the only check that touches the real adapters)
+
+`apps/server/scripts/verify-durable.ts` drives a running server through the public HTTP and socket
+API: guest auth, room create and join, send, translation, edit with re-translation, delete with the
+`seq` gap kept, sign-up, recovery and sign-in. It prints JSON and exits non-zero on the first
+failed expectation. `RESUME_CODE=<code>` turns it into the restart check — it rejoins the room,
+asserts the history survived, and asserts the next message continues `seq` instead of restarting.
 
 ### 3.3 Two-node test (proves the Redis adapter)
 
@@ -228,51 +260,30 @@ both servers itself with `STORE=memory` and `PROVIDER=fake`, so the golden path 
 | `apps/server/dist` | Compiled JS, `node dist/index.js` |
 | `prisma/migrations` | Applied with `prisma migrate deploy` at release, not at boot of every instance |
 
-Serving the SPA from the Node process is acceptable for the demo (one box, no CORS) and simplifies
-the websocket origin story. If a CDN is used, `APP_ORIGIN` must match the CDN origin exactly.
+The supported deployment serves the SPA from the Node process: set `WEB_DIST` to the built
+`apps/web/dist` folder (the Dockerfile sets `/app/web`). One origin then covers REST, Socket.IO
+and the static bundle, so CORS and CSP stay tight and the client's relative URLs work without a
+build-time API URL. If a CDN is used instead, it must reverse-proxy `/api`, `/socket.io`,
+`/healthz` and `/readyz` to the server, and `APP_ORIGIN` stays the single public origin.
 
 ### 4.2 Deploy sequence
 
 ```
-1. build image (multi-stage: deps → build → runtime, non-root user)
-2. run migrations (one-off job, before new instances take traffic)
-3. roll out new instances
+1. build image: docker build -f infra/Dockerfile -t babelbridge:$TAG .
+2. run migrations (one-off, same image before new instances take traffic):
+   docker run --rm -e DATABASE_URL=... babelbridge:$TAG \
+     node node_modules/prisma/build/index.js migrate deploy --schema prisma/schema.prisma
+3. roll out new instances with APP_ENV=production, APP_ORIGIN=https://<host>,
+   DATABASE_URL, REDIS_URL, JWT_SECRET, PROVIDER=deepl, DEEPL_API_KEY,
+   TRUST_PROXY=1 (behind one proxy), STORE=postgres, ENABLE_RETENTION_JOB=true on one instance
 4. health check /readyz, then shift traffic
 5. watch error rate + provider latency for 5 min
 6. if bad: roll back to the previous image (migrations are forward-only — see below)
 ```
 
-### 4.3 Dockerfile (shape)
+### 4.3 Dockerfile
 
-```dockerfile
-FROM node:20-alpine AS deps
-WORKDIR /app
-COPY package.json bun.lockb ./
-COPY apps/server/package.json apps/server/
-COPY apps/web/package.json apps/web/
-COPY packages/shared/package.json packages/shared/
-RUN bun install --frozen-lockfile
-
-FROM deps AS build
-COPY . .
-RUN npm run build && bunx prisma generate
-
-FROM node:20-alpine AS runtime
-WORKDIR /app
-ENV NODE_ENV=production
-RUN addgroup -S app && adduser -S app -G app
-COPY --from=build --chown=app:app /app/apps/server/dist ./dist
-COPY --from=build --chown=app:app /app/node_modules ./node_modules
-COPY --from=build --chown=app:app /app/apps/server/prisma ./prisma
-USER app
-EXPOSE 3001
-HEALTHCHECK --interval=10s --timeout=3s CMD wget -qO- http://127.0.0.1:3001/readyz || exit 1
-CMD ["node", "dist/index.js"]
-```
-
-- Non-root. No dev deps in the runtime image. No `.env` copied in — env comes from the platform.
-- The healthcheck hits `/readyz`, which fails if DB or Redis is unreachable, so the orchestrator does
-  not send traffic to a node that cannot serve.
+`infra/Dockerfile` is the deployable. Build stage uses `oven/bun:1` to install from `bun.lock` and build shared, server and web. Runtime stage is `node:20-bookworm-slim`, runs as the non-root `node` user, and copies the root `node_modules`, `apps/server/node_modules`, `apps/server/dist`, `apps/server/prisma`, `apps/web/dist` (as `/app/web`) and `packages/shared`. It keeps that layout because Bun 1.4's isolated install puts workspace packages in each workspace's `node_modules` and links them into `/app/node_modules/.bun`; the container runs `node dist/index.js` with working directory `/app/apps/server` so Node resolves them. No `.env` is copied in; env comes from the platform. The image includes the installed workspace dependency tree (dev dependencies are not pruned yet). `HOST=0.0.0.0`, `PORT=3001` and `WEB_DIST=/app/web` are the image defaults. The healthcheck fetches `/readyz`, which fails if DB or Redis are unreachable, so the orchestrator does not send traffic to a node that cannot serve. Migrations run from `/app/apps/server`: `node node_modules/prisma/build/index.js migrate deploy --schema prisma/schema.prisma`. The build was not run on the development machine (no Docker there); verify the first image build on the deploy host and record the tag for rollback. Behind a reverse proxy set `TRUST_PROXY` to the number of proxy hops (normally `1`) so per-IP limits see real client addresses instead of the proxy's.
 
 ### 4.4 Rollback
 
@@ -283,6 +294,50 @@ CMD ["node", "dist/index.js"]
 | Destructive migration | **No automatic rollback.** Restore from backup, or ship a forward fix. Decide this before deploying, and write it in the PR |
 
 Rule: never ship a destructive migration on demo day.
+
+### 4.5 Permanent free deploy on Render + Neon + Upstash
+
+`render.yaml` at the repo root is a Blueprint for one Render web service built from
+`infra/Dockerfile`. Postgres is Neon and Redis is Upstash, both external so neither expires
+with Render's free database. No new dependency is needed.
+
+| Account | Why | Free catch |
+|---------|-----|------------|
+| GitHub | Holds the private repo Render builds from | — |
+| Render | Runs the Docker web service (API, Socket.IO, SPA on one origin) | Free plan sleeps after 15 min idle and wakes in about 1 min; 750 instance hours/month; no payment method required |
+| Neon | Managed Postgres | Free plan; pick the region nearest the Render region (Blueprint uses `singapore`) |
+| Upstash | Managed Redis (TLS only) | Free plan; TCP is supported with the standard `redis` client |
+| DeepL | Translation provider | Reuse the existing account; free `:fx` keys use `api-free.deepl.com` |
+
+Values to paste into the Render Blueprint form (marked `sync: false` in `render.yaml`):
+
+| Variable | Where to get it | Shape |
+|----------|-----------------|-------|
+| `DATABASE_URL` | Neon Console → project → **Connect**; turn **Connection pooling** off (Prisma Migrate needs the direct endpoint) | `postgresql://user:pass@ep-...neon.tech/neondb?sslmode=require` |
+| `REDIS_URL` | Upstash Console → database → **Connect** → **TCP** | `rediss://default:<token>@<endpoint>:6379` |
+| `DEEPL_API_KEY` | DeepL account → API keys (already in the local `.env`) | free keys end `:fx` |
+
+Steps:
+
+1. Push this repo to GitHub (private is fine) and sign in to Render with GitHub.
+2. Render Dashboard → **New** → **Blueprint** → pick the repo. Render reads `render.yaml`.
+3. When prompted, paste `DATABASE_URL`, `REDIS_URL` and `DEEPL_API_KEY`. `JWT_SECRET` is generated
+   by Render. Apply the Blueprint and wait for the first build and deploy.
+4. If the service name `babelbridge-chat` is taken, change `name` and `APP_ORIGIN` together in
+   `render.yaml` to the assigned `https://<name>.onrender.com` origin and redeploy.
+5. Open `https://<name>.onrender.com/readyz`; it must return 200 with `db: ok`, `redis: ok` and
+   `providers.deepl.ok: true`. Then run the two-browser check from §8.
+
+Notes specific to the free plan:
+
+- Render's `preDeployCommand` is paid-only. The Blueprint's `dockerCommand` runs
+  `prisma migrate deploy` before `node dist/index.js`. That is safe on one free instance. On a paid
+  plan, move the migration command to `preDeployCommand` and leave `dockerCommand` unset.
+- The free instance sleeps after 15 idle minutes. The first request after a sleep waits about a
+  minute; open the room early before a demo.
+- `.dockerignore` keeps `.env` out of the image. Secrets live only in the Render dashboard.
+- The Neon pooled URL is not used because the same `DATABASE_URL` serves both migrations and the
+  app; at demo scale the direct endpoint is enough.
 
 ---
 
@@ -295,7 +350,7 @@ Rule: never ship a destructive migration on demo day.
 | HTTP 5xx rate | logs/metrics | > 2 % over 5 min |
 | Socket disconnect rate | metrics | > 20 % of connections in 1 min (a deploy or a bug) |
 | `translation_ms` p95 | logs | > 1 500 ms for 5 min |
-| Provider error ratio | metrics | > 10 % for 2 min (sustained ⇒ fallback should have taken over) |
+| Provider error ratio | metrics | > 10 % for 2 min (sustained ⇒ breaker open or retries failing) |
 | `billedChars` per minute | budget keys | 10× the session median |
 | Event-loop lag p95 | `perf_hooks` | > 100 ms |
 | `messages_failed_delivery` | counter | > 0 |
@@ -390,13 +445,12 @@ Every line below is a genuinely free tier that needs **no payment method**.
 | Node + WebSocket host | **Render** free web service | Sleeps after 15 min idle, ~1 min cold start — open the demo tab early or ping it |
 | Static SPA | Render static site, Cloudflare Pages | — |
 | Translation | **DeepL Developer**: 1 M chars, one-time, no card | Never resets; budget it like a tank, not a tap |
-| Translation, zero accounts | **`PROVIDER=fake`** (already shipped) | No signup, no key, no network; it marks the output as fake, so it proves the flow but not the quality. A self-hosted engine (LibreTranslate, NLLB) would need a new provider file and an ADR — it does not exist today |
+| Translation, zero accounts | **`PROVIDER=fake`** (already shipped) | No signup, no key, no network; it marks the output as fake, so it proves the flow but not the quality. DeepL is the only real translator (ADR-020) |
 
 **What is not free, or costs money the moment you cross a line**
 
-- **Google Cloud Translation's** 500 000 chars/month free tier requires a billing account **with a card
-  on file** (identity verification; you are not charged inside the allowance). If "no card anywhere"
-  is a hard requirement, skip Google and stay on DeepL, with `PROVIDER=fake` for tests and offline demos.
+- **No other translation provider.** Google Cloud Translation and the self-hosted adapter were
+  removed on 2026-12-16 (ADR-020): stay on DeepL, with `PROVIDER=fake` for tests and offline demos.
 - **Serverless hosts** (Vercel functions, Cloudflare Workers) are not a drop-in home for this server:
   Socket.IO needs a long-lived Node process. Render/Fly-style containers, or a local tunnel for the
   demo, are the realistic free paths.
@@ -411,6 +465,8 @@ Every line below is a genuinely free tier that needs **no payment method**.
 
 ```
 [ ] APP_ENV=preview, APP_ORIGIN matches the exact public origin (scheme + host, no trailing slash)
+[ ] WEB_DIST points at the built SPA (the Dockerfile sets /app/web) so one origin serves the app, REST and WebSocket
+[ ] TRUST_PROXY matches the real proxy hop count (normally 1 behind Render/nginx; 0 with no proxy), so per-IP limits key on the client address
 [ ] JWT_SECRET is random, ≥32 bytes, not the example value
 [ ] DATABASE_URL and REDIS_URL point at the deployed services, TLS/auth enabled
 [ ] Migrations applied (prisma migrate deploy) and the version logged at boot

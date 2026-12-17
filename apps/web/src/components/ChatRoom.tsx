@@ -9,6 +9,8 @@
 import {
   getLanguage,
   type MessageDto,
+  type MessageEditDto,
+  type ReportReason,
   type RoomSummaryDto,
   type TranslationDto,
   type UserDto,
@@ -17,6 +19,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   addIncoming,
   applyEdit,
+  applyFailedTranslations,
+  applyPartial,
   applyTranslations,
   attachRoom,
   clearTypers,
@@ -33,6 +37,7 @@ import {
   setBudgetWarning,
   setConnection,
   setError,
+  setMemberMuted,
   setPagination,
   setPaging,
   setPresence,
@@ -46,9 +51,12 @@ import {
 import { fill, useStrings } from '../i18n';
 import {
   ApiError,
+  fetchMessageEdits,
   fetchMessages,
   fetchRoom,
   leaveRoom,
+  reportMessage,
+  reportTranslation,
   rotateRoomCode,
   signOut,
 } from '../lib/api';
@@ -57,11 +65,16 @@ import type { Session } from '../lib/session';
 import { setSession } from '../lib/session';
 import { connectSocket, disconnectSocket, getSocket, readErrorCode } from '../lib/socket';
 import { ClaimRoomForm } from './ClaimRoomForm';
+import { GlossaryPanel } from './GlossaryPanel';
+import { ModerationPanel } from './ModerationPanel';
+import { RoomSettingsPanel } from './RoomSettingsPanel';
+import { UiLanguageSelect } from './UiLanguageSelect';
 import { Composer } from './Composer';
 import { MessageList } from './MessageList';
 import { PresenceBar } from './PresenceBar';
 import { ProfileEditor } from './ProfileEditor';
 import { RoomList } from './RoomList';
+import { RoomMenu, type RoomMenuItem } from './RoomMenu';
 
 const ACK_TIMEOUT_MS = 1_000;
 /** Every 15 s while visible; the server TTL is 30 s (FR-31, docs/06 §3.3). */
@@ -92,6 +105,12 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
   const [copied, setCopied] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
+  /** The room's own words: anyone may look, the owner edits (FR-44). */
+  const [isEditingGlossary, setIsEditingGlossary] = useState(false);
+  /** Owner tool: mutes and the flag list (FR-45, FR-46). */
+  const [isModerating, setIsModerating] = useState(false);
+  /** Owner tool: the room's translator and wrong-translation flags (FR-27, 6.6). */
+  const [isShowingSettings, setIsShowingSettings] = useState(false);
   const [isRotating, setIsRotating] = useState(false);
   /** The room being opened, so the list can say so instead of silently disabling. */
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
@@ -262,7 +281,24 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
     const onTranslated = (payload: {
       messageId: string;
       translations: Record<string, TranslationDto>;
-    }): void => applyTranslations(payload.messageId, payload.translations);
+      failed?: Record<string, unknown>;
+    }): void => {
+      applyTranslations(payload.messageId, payload.translations);
+      // A partial of a language that failed must not stay as if it were the whole text.
+      applyFailedTranslations(payload.messageId, Object.keys(payload.failed ?? {}));
+    };
+
+    /** A long message is translated in sentences; each part arrives as it is ready (FR-48). */
+    const onPartial = (payload: {
+      messageId: string;
+      roomId: string;
+      targetLang: string;
+      text: string;
+    }): void => {
+      if (payload.roomId === roomIdRef.current) {
+        applyPartial(payload.messageId, payload.targetLang, payload.text);
+      }
+    };
 
     const onPresence = (payload: {
       roomId: string;
@@ -321,6 +357,7 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
     socket.on('message:edited', onEdited);
     socket.on('message:deleted', onDeleted);
     socket.on('message:translated', onTranslated);
+    socket.on('message:partial', onPartial);
     socket.on('presence:update', onPresence);
     socket.on('typing:update', onTyping);
     socket.on('room:read', onRead);
@@ -339,6 +376,7 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
       socket.off('message:edited', onEdited);
       socket.off('message:deleted', onDeleted);
       socket.off('message:translated', onTranslated);
+      socket.off('message:partial', onPartial);
       socket.off('presence:update', onPresence);
       socket.off('typing:update', onTyping);
       socket.off('room:read', onRead);
@@ -419,6 +457,36 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
       });
     });
   };
+
+  /** My own mute, from the member list the server sent (FR-46). */
+  const isMuted = members.find((member) => member.userId === session.user.id)?.muted === true;
+
+  /** A failure comes back as copy, so the bubble can show it in place (FR-45). */
+  const report = async (messageId: string, reason: ReportReason): Promise<string | null> => {
+    try {
+      await reportMessage(session.token, roomId, messageId, reason);
+      return null;
+    } catch (caught) {
+      return caught instanceof ApiError ? caught.message : strings.moderation.reportFailed;
+    }
+  };
+
+  /** A reader says the translation they see is wrong (FR-27, Phase 6.6). */
+  const flagTranslation = async (
+    messageId: string,
+    targetLang: string,
+  ): Promise<string | null> => {
+    try {
+      await reportTranslation(session.token, roomId, messageId, targetLang);
+      return null;
+    } catch (caught) {
+      return caught instanceof ApiError ? caught.message : strings.settings.wrongFailed;
+    }
+  };
+
+  /** Edit history is read only when a reader asks for it (FR-43). */
+  const loadEdits = (messageId: string): Promise<MessageEditDto[]> =>
+    fetchMessageEdits(session.token, roomId, messageId).then((page) => page.edits);
 
   const copyCode = async (): Promise<void> => {
     try {
@@ -540,19 +608,60 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
     clearRooms();
   };
 
+  /** Secondary room and account actions live behind the ⋯ menu so the header stays one row. */
+  const roomMenuGroups: readonly (readonly RoomMenuItem[])[] = [
+    [
+      ...(isOwner
+        ? [
+            {
+              label: isRotating ? strings.header.newCodeBusy : strings.header.newCode,
+              onSelect: () => void rotate(),
+              disabled: isRotating,
+            },
+            {
+              label: strings.settings.open,
+              onSelect: () => setIsShowingSettings((current) => !current),
+            },
+            {
+              label: strings.moderation.open,
+              onSelect: () => setIsModerating((current) => !current),
+            },
+          ]
+        : []),
+      {
+        label: strings.glossary.open,
+        onSelect: () => setIsEditingGlossary((current) => !current),
+      },
+    ],
+    [
+      session.user.isGuest
+        ? {
+            label: strings.account.keep,
+            onSelect: () => setIsClaiming((current) => !current),
+          }
+        : { label: strings.account.signOut, onSelect: () => void endAccount() },
+      { label: strings.header.leave, onSelect: () => void leave(), danger: true },
+    ],
+  ];
+
   return (
     <div className="relative flex h-screen flex-col bg-canvas text-ink dark:bg-neutral-950 dark:text-neutral-100">
       <header className="z-10 border-b border-indigo-100/80 bg-white px-4 py-3 shadow-[0_1px_3px_rgba(79,70,229,0.06)] dark:border-neutral-800 dark:bg-neutral-900">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2">
           {/* Room mark: one glance tells you where you are, and whether you are live. */}
-          <div className="relative shrink-0">
+          <div
+            className="relative shrink-0"
+            title={
+              connection === 'online' ? strings.header.connected : strings.header.notConnectedTitle
+            }
+          >
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-base font-semibold text-white shadow-sm dark:bg-indigo-500">
               {room.name.trim().charAt(0).toUpperCase() || '#'}
             </div>
             <span
               aria-hidden="true"
               className={[
-                'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-neutral-900',
+                'absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-neutral-900',
                 connection === 'online' ? 'bg-emerald-500' : 'bg-amber-500',
               ].join(' ')}
             />
@@ -563,7 +672,7 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
               <h1 className="truncate text-base font-semibold tracking-tight">{room.name}</h1>
 
               {/* Join code is the one thing people pass around, so it gets the accent. */}
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-50 py-0.5 pl-2 pr-1 text-indigo-700 ring-1 ring-inset ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-200 dark:ring-indigo-500/25">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-50 py-0.5 ps-2 pe-1 text-indigo-700 ring-1 ring-inset ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-200 dark:ring-indigo-500/25">
                 <span className="font-mono text-[11px] font-medium tracking-[0.14em]">
                   {room.code}
                 </span>
@@ -577,23 +686,6 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
                 </button>
               </span>
 
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => void rotate()}
-                  disabled={isRotating}
-                  title={strings.header.newCodeTitle}
-                  className="rounded-full border border-neutral-200 px-2 py-0.5 text-[10px] font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                >
-                  {isRotating ? strings.header.newCodeBusy : strings.header.newCode}
-                </button>
-              )}
-
-              <span className="text-[11px] text-neutral-600 dark:text-neutral-400">
-                {fill(members.length === 1 ? strings.header.member : strings.header.members, {
-                  count: members.length,
-                })}
-              </span>
             </div>
 
             <div className="mt-1.5">
@@ -601,35 +693,8 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-            <span
-              className={[
-                'inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium ring-1 ring-inset',
-                connection === 'online'
-                  ? 'bg-emerald-50 text-emerald-700 ring-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20'
-                  : connection === 'offline'
-                    ? 'bg-neutral-100 text-neutral-700 ring-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:ring-neutral-700'
-                    : 'bg-amber-50 text-amber-700 ring-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20',
-              ].join(' ')}
-              title={connection === 'online' ? strings.header.connected : strings.header.notConnectedTitle}
-            >
-              <span
-                aria-hidden="true"
-                className={[
-                  'h-1.5 w-1.5 rounded-full',
-                  connection === 'online'
-                    ? 'bg-emerald-500'
-                    : connection === 'offline'
-                      ? 'bg-neutral-400'
-                      : 'bg-amber-500',
-                ].join(' ')}
-              />
-              {connection === 'online'
-                ? strings.header.connected
-                : connection === 'offline'
-                  ? strings.header.offline
-                  : strings.header.connecting}
-            </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <UiLanguageSelect />
 
             <RoomList
               token={session.token}
@@ -642,7 +707,7 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
               type="button"
               onClick={() => setIsEditingProfile((current) => !current)}
               aria-expanded={isEditingProfile}
-              className="flex items-center gap-1.5 rounded-full border border-neutral-200 py-1 pl-1 pr-2.5 text-xs font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+              className="flex items-center gap-1.5 rounded-full border border-neutral-200 py-1 ps-1 pe-2.5 text-xs font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
             >
               <span
                 aria-hidden="true"
@@ -653,34 +718,7 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
               <span className="max-w-24 truncate">{session.user.displayName}</span>
             </button>
 
-            {session.user.isGuest && (
-              <button
-                type="button"
-                onClick={() => setIsClaiming((current) => !current)}
-                aria-expanded={isClaiming}
-                className="rounded-full border border-indigo-200 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/30 dark:text-indigo-200 dark:hover:bg-indigo-500/10"
-              >
-                {strings.account.keep}
-              </button>
-            )}
-
-            {!session.user.isGuest && (
-              <button
-                type="button"
-                onClick={() => void endAccount()}
-                className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
-              >
-                {strings.account.signOut}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => void leave()}
-              className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-500 hover:bg-rose-50 hover:text-rose-700 dark:text-neutral-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
-            >
-              {strings.header.leave}
-            </button>
+            <RoomMenu groups={roomMenuGroups} />
           </div>
         </div>
 
@@ -691,6 +729,39 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
               user={session.user}
               onSaved={profileSaved}
               onClose={() => setIsEditingProfile(false)}
+            />
+          </div>
+        )}
+
+        {isModerating && isOwner && (
+          <div className="mx-auto max-w-3xl">
+            <ModerationPanel
+              token={session.token}
+              roomId={roomId}
+              currentUserId={session.user.id}
+              onClose={() => setIsModerating(false)}
+              onMemberMuted={setMemberMuted}
+            />
+          </div>
+        )}
+
+        {isShowingSettings && isOwner && (
+          <div className="mx-auto max-w-3xl">
+            <RoomSettingsPanel
+              token={session.token}
+              roomId={roomId}
+              onClose={() => setIsShowingSettings(false)}
+            />
+          </div>
+        )}
+
+        {isEditingGlossary && (
+          <div className="mx-auto max-w-3xl">
+            <GlossaryPanel
+              token={session.token}
+              roomId={roomId}
+              isOwner={isOwner}
+              onClose={() => setIsEditingGlossary(false)}
             />
           </div>
         )}
@@ -772,9 +843,12 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
         onTranslate={translate}
         onDelete={removeOwn}
         onEdit={editOwn}
+        onLoadEdits={loadEdits}
+        onReport={report}
+        onTranslationWrong={flagTranslation}
       />
 
-      <Composer roomId={roomId} user={session.user} />
+      <Composer roomId={roomId} user={session.user} isMuted={isMuted} />
 
       <p className="border-t border-indigo-50 bg-white px-4 py-1.5 text-center text-[10px] text-neutral-600 dark:border-neutral-900 dark:bg-neutral-900/60 dark:text-neutral-400">
         {strings.app.footer}

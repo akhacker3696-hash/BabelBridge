@@ -2,12 +2,14 @@
   "app": {
     "name": "SignBridge",
     "tagline": "あなたの言語で入力。みんなは自分の言語で読む。",
-    "about": "メッセージはサーバーで翻訳します。ブラウザでは翻訳しません。送信者の原文はいつでも1クリックで見られます。この版は仮の翻訳器を使うため、出力には印が付きます。",
+    "about": "メッセージはサーバーで翻訳します。ブラウザでは翻訳しません。送信者の原文はいつでも1クリックで見られます。",
     "footer": "サーバーで原文から翻訳しています。エンドツーエンド暗号化はありません。"
   },
   "common": {
     "dismiss": "閉じる",
     "yourLanguage": "あなたの言語",
+    "uiLanguage": "表示言語",
+    "uiLanguageAuto": "自分の言語に合わせる",
     "someone": "誰か"
   },
   "join": {
@@ -69,7 +71,8 @@
     "connecting": "接続中",
     "offline": "オフライン",
     "notConnectedTitle": "未接続",
-    "leave": "退出"
+    "leave": "退出",
+    "more": "その他のオプション"
   },
   "banner": {
     "connecting": "接続中…",
@@ -111,10 +114,16 @@
     "editSave": "保存",
     "editSaving": "保存中…",
     "edited": "編集済み",
+    "editsTitle": "以前のバージョン",
+    "editsLoading": "読み込み中…",
+    "editsNone": "以前のバージョンは保存されていません。",
+    "editsFailed": "以前のバージョンを読み込めませんでした。",
     "sending": "送信中…",
     "queued": "オンラインになったら送信します。",
     "notSent": "送信できませんでした。",
-    "retry": "再試行"
+    "retry": "再試行",
+    "report": "通報",
+    "reported": "通報済み"
   },
   "presence": {
     "label": "このルームの参加者",
@@ -131,6 +140,7 @@
     "send": "送信",
     "tooLong": "最大{max}文字",
     "counter": "{used}/{max}",
+    "muted": "ルームの所有者があなたをミュートしました。今はメッセージを送れません。",
     "hint": "Enterで送信 · Shift+Enterで改行"
   },
   "rooms": {
@@ -146,13 +156,68 @@
     "owner": "オーナー",
     "member": "メンバー"
   },
+  "glossary": {
+    "open": "用語集",
+    "title": "ルームの用語集",
+    "readOnly": "この一覧を変えられるのはルームの所有者だけです。全員が読めます。",
+    "placeholder": "BabelBridge\nZephyr",
+    "loading": "読み込み中…",
+    "loadFailed": "用語集を読み込めませんでした。",
+    "save": "保存",
+    "empty": "まだ用語はありません。",
+    "openTitle": "翻訳しないルームの語",
+    "hint": "この語は翻訳されません。1 行に 1 語、最大 50 語。",
+    "saving": "保存中…",
+    "saved": "保存しました。",
+    "saveFailed": "用語集を保存できませんでした。"
+  },
+  "settings": {
+    "open": "翻訳",
+    "title": "翻訳",
+    "loadFailed": "翻訳の設定を読み込めませんでした。",
+    "feedback": "誤った翻訳の報告",
+    "loading": "読み込み中…",
+    "noFeedback": "報告された翻訳はありません。",
+    "wrong": "この翻訳は違う",
+    "wrongSent": "報告しました",
+    "wrongFailed": "報告を送れませんでした。もう一度お試しください。"
+  },
+  "devices": {
+    "title": "ログイン中の端末",
+    "thisDevice": "この端末",
+    "signOut": "サインアウト",
+    "loading": "読み込み中…",
+    "none": "他の端末はありません。",
+    "failed": "端末を読み込めませんでした。"
+  },
   "profile": {
     "label": "プロフィール",
     "yourName": "あなたの名前",
     "youReadAndWriteIn": "読み書きする言語",
     "note": "新しいメッセージはあなたの言語で届きます。古いメッセージはそのままです。",
     "save": "保存",
-    "saving": "保存中…",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "saving": "保存中…"
+  },
+  "moderation": {
+    "open": "モデレーション",
+    "title": "モデレーション",
+    "members": "発言できる人",
+    "muted": "ミュート中",
+    "mute": "ミュート",
+    "unmute": "発言を許可",
+    "reports": "通報されたメッセージ",
+    "noMembers": "まだ他の人はいません。",
+    "noReports": "通報されたメッセージはありません。",
+    "loading": "読み込み中…",
+    "loadFailed": "モデレーションを読み込めませんでした。",
+    "reportFailed": "通報を送れませんでした。",
+    "reasons": {
+      "spam": "スパム",
+      "abuse": "虐待",
+      "offensive": "不快",
+      "other": "その他"
+    },
+    "saveFailed": "そのメンバーを変更できませんでした。"
   }
 }

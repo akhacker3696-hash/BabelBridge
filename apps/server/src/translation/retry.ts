@@ -97,6 +97,8 @@ export function createTranslationRetryQueue(deps: {
           text: target.text,
           sourceLang: target.sourceLang,
           targetLang: target.targetLang,
+          // The retry must use the same room translator as the first pass (Phase 6.6).
+          roomId: target.roomId,
         },
         { userId: target.authorId, isGuest: target.authorIsGuest },
       );

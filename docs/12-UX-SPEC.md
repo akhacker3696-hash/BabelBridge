@@ -20,7 +20,7 @@ user makes, or it is decoration that should be removed.
 | S1 | Join | The only route. Name, language, room code or "Create a room" |
 | S2 | Chat | Replaces S1 in place after joining: header, message log, composer |
 | S3 | Rooms menu | Overlay from the header; switches between joined rooms, Esc closes it |
-| S4 | Profile editor | Overlay: display name and language, Esc closes it |
+| S4 | Profile editor | Overlay: display name and language, plus the devices list for an account; Esc closes it |
 | M1 | Banners | Inline above the log: offline, queued, reconnecting, server restarting |
 | M2 | Language picker | A `<select>` on each bubble's toggle row, not a modal |
 | M3 | Translation unavailable | Inline in the bubble with Retry, not a modal |
@@ -73,9 +73,15 @@ Rules:
 
 **Interface language (6.11).** The interface is in the reader's language, not English by default.
 `useStrings()` resolves the language from the session user, else `navigator.language`, and falls back
-to English; `en`, `pt-BR` and `ja` have full catalogs and every other language reads English. The
-switch needs no reload and `<html lang>` follows. There is no manual override: the language you read
-messages in is the language you read the controls in.
+to English; all 30 languages in `packages/shared/src/languages.ts` have a full catalog, from `en`,
+`pt-BR` and `ja` to `zh-TW`, `vi` and `th`. The switch needs no reload, and
+`<html lang>` and `<html dir>` follow, so an
+Arabic interface reads right-to-left. The mirrored layout was checked on the join card and the room
+header on 2026-12-14: avatar on the right, tools on the left, composer right-to-left. A few spacing
+utilities stay physical, so a full layout audit of every panel is still owed. A compact **Interface language** select, on the join
+card and in the room header, pins a catalog language by hand for this device (`bb.uiLang`);
+**Match my language** is the default and follows the profile again. The choice does not change the
+language you read messages in — that is still the profile language.
 
 **Recovery (6.3 follow-up).** Sign-up and "Keep this room" end on a **Recovery code** card: the code
 in monospace, a copy button, one paragraph saying it is shown once, and "I saved it" — the room does
@@ -95,9 +101,13 @@ your rooms". It opens a two-tab panel (Sign in / Create account) with Account na
 - Failures keep the form values. Wrong passphrase and unknown handle show the same message by design.
 - The token is still memory-only (ADR-005), so a reload lands on S1 and asks for the passphrase
   again. Rooms, history and read markers are on the server and come back on sign-in.
-- The chat header shows **Sign out** only for an account, next to **Leave**. Sign out revokes every
-  session of that account.
-- A guest in a room sees **Keep this room** instead. It opens one inline card under the header with
+- The **⋯** menu in the chat header shows **Sign out** only for an account, next to **Leave**. Sign
+  out revokes every session of that account.
+- For an account, the profile editor (S4) ends with **Signed in on**: one row per live session, the
+  oldest first, each showing its date, and the current one marked "this device" without a button.
+  **Sign out** on another row ends that device only (FR-42). The list says "Loading…" while it
+  loads and shows the server's message if it cannot.
+- A guest in a room sees **Keep this room** in the **⋯** menu instead. It opens one inline card under the header with
   Account name and Passphrase, and keeps the room, its messages and the read state. On success the
   button is replaced by **Sign out**; on failure the card stays with the message under the fields.
   The two failures a user can hit are "that account name is taken" and "cannot reach the server".
@@ -137,7 +147,7 @@ your rooms". It opens a two-tab panel (Sign in / Create account) with Account na
 | Element | Rule |
 |---------|------|
 | Text | The reader's language by default; `white-space: pre-wrap`, `overflow-wrap: anywhere`, `dir="auto"` |
-| Status line | Only when `status !== "same"`: `traduzido do português`, `via Google` (diagnostics only), `tradução indisponível`, `tradução pausada` |
+| Status line | Only when `status !== "same"`: `traduzido do português`, `tradução indisponível`, `tradução pausada` |
 | Original toggle (`Original`) | Swaps the bubble's text in place to the sender's exact words and back to the translation. An `aria-pressed` button whose label becomes `Hide original`; keyboard reachable |
 | Timestamp | `HH:mm`, muted, never the primary affordance |
 | Author | Only on the first bubble of a group; avatar initial otherwise |
@@ -177,10 +187,19 @@ Rules:
 
 ### 3.4 Header
 
-- Room name, join code with a copy button (`⧉`, "Copied" for 2 s).
-- Online count with a dot; click opens the member list (name, language, online marker).
-- Language chip opens M3. Changing it takes effect for **new** messages and is announced with a
-  one-line toast: "You'll now read messages in English."
+- One row at normal widths. Left: the room mark with a connection dot (green online, amber not
+  online, with a tooltip), the room name, and the join code with a copy button (`⧉`, "Copied" for
+  2 s). Under the name: the online people (count and name chips).
+- Right: the interface language select, the **Rooms** menu, the profile chip, and one **⋯** button
+  (**More options**, translated in every catalog).
+- The **⋯** menu holds the secondary items: **New code**, **Translation**, **Moderation** (owner
+  only), **Glossary**, then **Keep this room** (guest) or **Sign out** (account), and **Leave**.
+  Esc closes it and returns focus to the button. The same inline panels open under the header as
+  before.
+- The language select opens M3. Changing it takes effect for **new** messages and is announced with
+  a one-line toast: "You'll now read messages in English."
+- No separate **Connected** pill and no member count in the header: the dot plus the offline banner
+  carry the connection state, and the presence chips name the members.
 - No menu of features that do not exist.
 
 ---
@@ -216,8 +235,15 @@ No state may be represented by a disabled control with no explanation.
 | Original toggle | Per message, held in that bubble's own state (there is no virtualization); it resets on reload, because the session does |
 | Typing indicator | One name, two names, or "3 people are typing…"; never shows yourself |
 | Copy | Not implemented: no bubble context menu and no "copy original"; the room code is the only copy affordance |
-| Edit (6.4) | Only on your own bubble: **Edit** opens a two-row textarea with **Save** and **Dismiss**. Save replaces the text for everyone and the meta line then says **Edited**. The reader's view updates in place; their translation may lag for a moment while the server translates the new text. A failure keeps the box open with the reason. No edit history |
+| Edit (6.4) | Only on your own bubble: **Edit** opens a two-row textarea with **Save** and **Dismiss**. Save replaces the text for everyone and the meta line then shows **Edited** as a button. The reader's view updates in place; their translation may lag for a moment while the server translates the new text. A failure keeps the box open with the reason. Pressing **Edited** opens **Earlier versions** under the bubble, oldest first, each with its time — for every member, not only the author (FR-43) |
 | Delete (6.4) | Only on your own bubble, in the meta line: **Delete** then **Delete for everyone?** plus **Dismiss**. No browser dialog. On success the bubble goes for everyone; on failure the bubble stays and the red bar above the list explains why. No undo, no tombstone |
+| Glossary (6.2) | **Glossary** in the **⋯** header menu opens **Room glossary** under the header for every member: the owner gets a textarea (one term per line, **Save**), the others get read-only chips. The list is never secret, only unchangeable. A save replaces the whole list, so removing a line removes the term |
+| Long message (6.1) | Over 240 characters, the translation appears sentence by sentence: the bubble grows while the rest translates, then settles on the whole text. The next sentence replaces the previous text, never appends a duplicate, and an older partial never shortens what is already shown. If a later sentence fails, the draft is dropped: the bubble shows the original with **translation unavailable**, so nobody reads half a message as the whole one |
+| Report (6.5) | On every message that is not yours, in the meta line: **Report** opens the four reasons (**Spam**, **Abuse**, **Offensive**, **Other**) plus **Dismiss**; one press files it and the label becomes **Reported**. No browser dialog, and the author is never told |
+| Moderation (6.5) | Owner only, in the **⋯** header menu: **Moderation** opens **Who can speak** (every other member with **Mute** or **Allow to speak**) and **Reported messages** (text, reporter, reason, date). A mute takes effect for that member on their next send; the refused send shows the red bar |
+| This is wrong (6.6) | On a translated bubble (not while the original is shown), in the meta line: **This is wrong**. One press files it and the label becomes **Thanks, reported**; a failed call shows one line of red copy and the button stays. The original and the translation both stay on screen; nothing is rewritten |
+| Translation panel (6.6) | Owner only, in the **⋯** header menu: **Translation** opens **Reports of wrong translations** (original text, translated text, reporter, language, date). There is no translator picker: DeepL is the only translator (ADR-020, 2026-12-16). The panel sits beside **Glossary**, so the owner can pin the bad word next |
+| Muted composer (6.5) | A muted member sees one sentence in the composer's place: the owner muted them. It appears when the loaded member list already says so, and immediately after the first refused send (`MUTED`). There is then no textarea, so the app stops promising something the server will refuse; the refused bubble stays as **Not sent** with **Retry** until the mute is lifted |
 | Language change | Announced via toast, never retroactive (FR-03) |
 | Tab hidden | Presence heartbeat pauses and typing stops; messages still arrive and render in order on return. There are no read receipts |
 | Long text | 2 000 chars wraps, never horizontal-scrolls the page |
@@ -274,8 +300,9 @@ horizontally; the message list is the only scroll container.
 
 - Searchable by native name, English name, and ISO code.
 - Grouped: "Recent", "All languages" (alphabetical by English name).
-- Shows a note on languages the primary provider cannot serve: "Translated via a secondary provider"
-  (never hide a routing decision that affects quality).
+- Every language in the table has a DeepL code (2026-12-16), so no language shows an unsupported
+  note. If a future row has `deepl: null`, show that the translation is unavailable and the original
+  is shown (no fallback provider).
 - Shows the direction for RTL languages with a small indicator.
 - Keyboard: type to filter, `↑/↓` to move, `Enter` to select, `Esc` to close, focus returns to the
   trigger.

@@ -8,7 +8,15 @@
 import { z } from 'zod';
 import { DEFAULT_LANGUAGE, getLanguage } from './languages.js';
 import { RECOVERY_CODE_ALPHABET, normalizeRecoveryCode } from './recovery.js';
-import { MAX_MESSAGE_LENGTH, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from './limits.js';
+import {
+  MAX_GLOSSARY_TERMS,
+  MAX_GLOSSARY_TERM_LENGTH,
+  MAX_MESSAGE_LENGTH,
+  MIN_GLOSSARY_TERM_LENGTH,
+  PROVIDER_PREFERENCES,
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+} from './limits.js';
 
 /** Human copy, kept short; the code travels separately in ERROR_CODES. */
 const MSG = {
@@ -241,11 +249,55 @@ export const PatchMeSchema = z
     message: 'Change a name or a language.',
   });
 
+/**
+ * One room glossary term (Phase 6.2). Terms are sent to nobody: the translation service
+ * masks them so the provider sees a token, not the word, and puts them back as written.
+ */
+export const GlossaryTermSchema = z
+  .string()
+  .max(MAX_GLOSSARY_TERM_LENGTH, `Glossary terms are ${MAX_GLOSSARY_TERM_LENGTH} characters at most.`)
+  .refine((value) => !CONTROL_CHARS.test(value), MSG.control)
+  .transform((value) => normalizeText(value))
+  .refine(
+    (value) => value.length >= MIN_GLOSSARY_TERM_LENGTH,
+    `Glossary terms are ${MIN_GLOSSARY_TERM_LENGTH} to ${MAX_GLOSSARY_TERM_LENGTH} characters.`,
+  );
+
+/** Owner-only member action (Phase 6.5): `muted` is the state to set, not a toggle. */
+export const MuteMemberSchema = z.object({ muted: z.boolean() }).strict();
+
+/** A member flags one message (FR-45, Phase 6.5). The room comes from the URL. */
+export const ReportMessageSchema = z
+  .object({ reason: z.enum(['spam', 'abuse', 'offensive', 'other']) })
+  .strict();
+
+/** The owner sends the whole list; the server replaces what it had (Phase 6.2). */
+export const SetGlossarySchema = z
+  .object({
+    terms: z
+      .array(GlossaryTermSchema)
+      .max(MAX_GLOSSARY_TERMS, `A room keeps ${MAX_GLOSSARY_TERMS} glossary terms at most.`),
+  })
+  .strict();
+
 export const CreateRoomSchema = z
   .object({
     name: z.string().trim().min(1, 'Give the room a name.').max(80, 'Room names are 80 characters at most.'),
     defaultLanguage: LanguageCodeSchema.optional(),
   })
+  .strict();
+
+/**
+ * The owner picks the room's translator (Phase 6.6). `default` means "follow the server";
+ * a retired vendor name is not offered, so the enum is the whole list of names.
+ */
+export const SetRoomSettingsSchema = z
+  .object({ provider: z.enum(PROVIDER_PREFERENCES) })
+  .strict();
+
+/** A reader flags one existing translation as wrong (Phase 6.6). The room is in the URL. */
+export const ReportTranslationSchema = z
+  .object({ targetLang: LanguageCodeSchema })
   .strict();
 
 export type SendMessageInput = z.infer<typeof SendMessageSchema>;
@@ -264,6 +316,11 @@ export type ClaimAccountInput = z.infer<typeof ClaimAccountSchema>;
 export type RecoverAccountInput = z.infer<typeof RecoverAccountSchema>;
 export type PatchMeInput = z.infer<typeof PatchMeSchema>;
 export type CreateRoomInput = z.infer<typeof CreateRoomSchema>;
+export type SetGlossaryInput = z.infer<typeof SetGlossarySchema>;
+export type MuteMemberInput = z.infer<typeof MuteMemberSchema>;
+export type ReportMessageInput = z.infer<typeof ReportMessageSchema>;
+export type SetRoomSettingsInput = z.infer<typeof SetRoomSettingsSchema>;
+export type ReportTranslationInput = z.infer<typeof ReportTranslationSchema>;
 
 /** Flatten a ZodError into `path: message`, safe for `details.issues` (no input echo). */
 export function formatIssues(error: z.ZodError): { path: string; message: string }[] {

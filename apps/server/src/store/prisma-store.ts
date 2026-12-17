@@ -9,6 +9,7 @@
 
 import { Prisma, PrismaClient } from '@prisma/client';
 import type { Logger } from '../logger.js';
+import { toProviderPreference, toReportReason } from '../services/mappers.js';
 import {
   HandleTakenError,
   RoomCodeCollisionError,
@@ -80,14 +81,28 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
     async createUser(input) {
       return prisma.user.create({
         data: { displayName: input.displayName, language: input.language },
-        select: { id: true, displayName: true, language: true, isGuest: true, createdAt: true },
+        select: {
+          id: true,
+          displayName: true,
+          language: true,
+          isGuest: true,
+          createdAt: true,
+          lastSeenAt: true,
+        },
       });
     },
 
     async getUser(id) {
       return prisma.user.findUnique({
         where: { id },
-        select: { id: true, displayName: true, language: true, isGuest: true, createdAt: true },
+        select: {
+          id: true,
+          displayName: true,
+          language: true,
+          isGuest: true,
+          createdAt: true,
+          lastSeenAt: true,
+        },
       });
     },
 
@@ -100,7 +115,14 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
         return await prisma.user.update({
           where: { id },
           data,
-          select: { id: true, displayName: true, language: true, isGuest: true, createdAt: true },
+          select: {
+            id: true,
+            displayName: true,
+            language: true,
+            isGuest: true,
+            createdAt: true,
+            lastSeenAt: true,
+          },
         });
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
@@ -127,12 +149,13 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
               defaultLanguage: true,
               ownerId: true,
               createdAt: true,
+              provider: true,
             },
           });
           await tx.roomMember.create({
             data: { roomId: room.id, userId: input.ownerId, role: 'owner' },
           });
-          return room;
+          return { ...room, provider: toProviderPreference(room.provider) };
         });
       } catch (error) {
         if (isUniqueViolation(error)) throw new RoomCodeCollisionError(input.code);
@@ -141,7 +164,7 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
     },
 
     async findRoomByCode(code) {
-      return prisma.room.findUnique({
+      const row = await prisma.room.findUnique({
         where: { code },
         select: {
           id: true,
@@ -150,12 +173,14 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
           defaultLanguage: true,
           ownerId: true,
           createdAt: true,
+          provider: true,
         },
       });
+      return row === null ? null : { ...row, provider: toProviderPreference(row.provider) };
     },
 
     async findRoomById(id) {
-      return prisma.room.findUnique({
+      const row = await prisma.room.findUnique({
         where: { id },
         select: {
           id: true,
@@ -164,8 +189,10 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
           defaultLanguage: true,
           ownerId: true,
           createdAt: true,
+          provider: true,
         },
       });
+      return row === null ? null : { ...row, provider: toProviderPreference(row.provider) };
     },
 
     async addMember(roomId, userId, role) {
@@ -198,6 +225,7 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
           language: true,
           isGuest: true,
           createdAt: true,
+          lastSeenAt: true,
           passphraseHash: true,
           recoveryCodeHash: true,
         },
@@ -210,6 +238,7 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
           language: row.language,
           isGuest: row.isGuest,
           createdAt: row.createdAt,
+          lastSeenAt: row.lastSeenAt,
         },
         passphraseHash: row.passphraseHash,
         recoveryCodeHash: row.recoveryCodeHash,
@@ -264,9 +293,26 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
       });
     },
 
+    async listSessions(userId) {
+      return prisma.session.findMany({
+        where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, createdAt: true, expiresAt: true },
+      });
+    },
+
+    /** Owner, live and unexpired must all hold: anything else matches nothing. */
+    async revokeSession(userId, sessionId) {
+      const result = await prisma.session.updateMany({
+        where: { id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() } },
+        data: { revokedAt: new Date() },
+      });
+      return result.count === 1;
+    },
+
     async rotateRoomCode(roomId, code) {
       try {
-        return await prisma.room.update({
+        const row = await prisma.room.update({
           where: { id: roomId },
           data: { code },
           select: {
@@ -276,12 +322,118 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
             defaultLanguage: true,
             ownerId: true,
             createdAt: true,
+            provider: true,
           },
         });
+        return { ...row, provider: toProviderPreference(row.provider) };
       } catch (error) {
         if (isUniqueViolation(error)) throw new RoomCodeCollisionError(code);
         throw error;
       }
+    },
+
+    async setRoomProvider(roomId, provider) {
+      try {
+        const row = await prisma.room.update({
+          where: { id: roomId },
+          data: { provider },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            defaultLanguage: true,
+            ownerId: true,
+            createdAt: true,
+            provider: true,
+          },
+        });
+        return { ...row, provider: toProviderPreference(row.provider) };
+      } catch (error) {
+        // A room that is gone is a miss, not a 500.
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+          return null;
+        }
+        throw error;
+      }
+    },
+
+    async saveTranslationReport(input) {
+      // The first flag stands: a repeat must not move the timestamp or change the row.
+      await prisma.translationReport.upsert({
+        where: {
+          messageId_targetLang_reporterId: {
+            messageId: input.messageId,
+            targetLang: input.targetLang,
+            reporterId: input.reporterId,
+          },
+        },
+        create: {
+          messageId: input.messageId,
+          targetLang: input.targetLang,
+          reporterId: input.reporterId,
+        },
+        update: {},
+      });
+    },
+
+    async listTranslationReports(roomId) {
+      const rows = await prisma.translationReport.findMany({
+        where: { message: { roomId } },
+        select: {
+          messageId: true,
+          targetLang: true,
+          createdAt: true,
+          message: { select: { text: true } },
+          reporter: { select: { id: true, displayName: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      // The translation is a joined lookup, not a relation, so read the page in one query.
+      const translations = await prisma.messageTranslation.findMany({
+        where: { messageId: { in: rows.map((row) => row.messageId) } },
+        select: { messageId: true, targetLang: true, text: true },
+      });
+      const byKey = new Map(
+        translations.map((row) => [`${row.messageId}:${row.targetLang}`, row.text]),
+      );
+
+      const result = [];
+      for (const row of rows) {
+        const translatedText = byKey.get(`${row.messageId}:${row.targetLang}`);
+        // A translation that is gone (an edit, a delete) cannot be judged any more.
+        if (translatedText === undefined) continue;
+        result.push({
+          messageId: row.messageId,
+          messageText: row.message.text,
+          targetLang: row.targetLang,
+          translatedText,
+          reporterId: row.reporter.id,
+          reporterName: row.reporter.displayName,
+          createdAt: row.createdAt,
+        });
+      }
+      return result;
+    },
+
+    async listGlossaryTerms(roomId) {
+      const rows = await prisma.roomGlossaryTerm.findMany({
+        where: { roomId },
+        select: { term: true },
+        orderBy: { term: 'asc' },
+      });
+      return rows.map((row) => row.term);
+    },
+
+    async replaceGlossaryTerms(roomId, terms) {
+      const stored = [...terms].sort((a, b) => a.localeCompare(b));
+      // Delete and insert in one transaction: a reader never sees a half-replaced list.
+      await prisma.$transaction([
+        prisma.roomGlossaryTerm.deleteMany({ where: { roomId } }),
+        prisma.roomGlossaryTerm.createMany({
+          data: stored.map((term) => ({ roomId, term })),
+        }),
+      ]);
+      return stored;
     },
 
     async listMembers(roomId) {
@@ -290,6 +442,7 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
         select: {
           role: true,
           lastReadSeq: true,
+          mutedAt: true,
           user: { select: { id: true, displayName: true, language: true } },
         },
         orderBy: [{ joinedAt: 'asc' }],
@@ -301,6 +454,61 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
         role: row.role,
         // BigInt on the wire is a JSON hazard; a real room's seq fits a double.
         lastReadSeq: Number(row.lastReadSeq),
+        muted: row.mutedAt !== null,
+      }));
+    },
+
+    async isMuted(roomId, userId) {
+      const row = await prisma.roomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } },
+        select: { mutedAt: true },
+      });
+      return row !== null && row.mutedAt !== null;
+    },
+
+    async setMuted(roomId, userId, muted) {
+      // updateMany, not update: a non-member is a miss, not a 500 from a missing row.
+      const result = await prisma.roomMember.updateMany({
+        where: { roomId, userId },
+        data: { mutedAt: muted ? new Date() : null },
+      });
+      return result.count === 0 ? null : muted;
+    },
+
+    async saveReport(input) {
+      // The first reason wins: a repeat report must not overwrite the original one.
+      await prisma.messageReport.upsert({
+        where: {
+          messageId_reporterId: { messageId: input.messageId, reporterId: input.reporterId },
+        },
+        create: {
+          messageId: input.messageId,
+          reporterId: input.reporterId,
+          reason: input.reason,
+        },
+        update: {},
+      });
+    },
+
+    async listReports(roomId) {
+      const rows = await prisma.messageReport.findMany({
+        where: { message: { roomId } },
+        select: {
+          messageId: true,
+          reason: true,
+          createdAt: true,
+          message: { select: { text: true } },
+          reporter: { select: { id: true, displayName: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      return rows.map((row) => ({
+        messageId: row.messageId,
+        messageText: row.message.text,
+        reporterId: row.reporter.id,
+        reporterName: row.reporter.displayName,
+        reason: toReportReason(row.reason),
+        createdAt: row.createdAt,
       }));
     },
 
@@ -340,13 +548,14 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
               defaultLanguage: true,
               ownerId: true,
               createdAt: true,
+              provider: true,
             },
           },
         },
         orderBy: [{ joinedAt: 'asc' }],
       });
       return rows.map((row) => ({
-        room: row.room,
+        room: { ...row.room, provider: toProviderPreference(row.room.provider) },
         role: row.role,
         joinedAt: row.joinedAt,
         lastReadSeq: Number(row.lastReadSeq),
@@ -388,9 +597,13 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
       });
       if (row === null) return null;
 
-      // One transaction: the new text lands only if the stale translations also go.
-      const [, updated] = await prisma.$transaction([
+      // One transaction: the old text becomes history, the stale translations go, and
+      // the new text lands — or none of it does.
+      const [, , updated] = await prisma.$transaction([
         prisma.messageTranslation.deleteMany({ where: { messageId: row.id } }),
+        prisma.messageEdit.create({
+          data: { messageId: row.id, text: row.text, editedAt: input.editedAt },
+        }),
         prisma.message.update({
           where: { id: row.id },
           data: { text: input.text, editedAt: input.editedAt },
@@ -398,6 +611,14 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
         }),
       ]);
       return toMessageRecord(updated);
+    },
+
+    async listMessageEdits(messageId) {
+      return prisma.messageEdit.findMany({
+        where: { messageId },
+        orderBy: { editedAt: 'asc' },
+        select: { text: true, editedAt: true },
+      });
     },
 
     async deleteMessage(input) {
@@ -451,6 +672,50 @@ export function createPrismaStore(prisma: PrismaClient, logger: Logger): Store {
         _max: { seq: true },
       });
       return result._max.seq === null ? 0 : Number(result._max.seq);
+    },
+
+    async deleteMessagesBefore(cutoff, limit) {
+      // Ids first, then one bounded delete: never a giant transaction on `messages`.
+      const rows = await prisma.message.findMany({
+        where: { createdAt: { lt: cutoff } },
+        orderBy: { createdAt: 'asc' },
+        take: Math.max(0, limit),
+        select: { id: true },
+      });
+      if (rows.length === 0) return 0;
+      // Translations, edits, reports and translation flags cascade from the row.
+      const result = await prisma.message.deleteMany({
+        where: { id: { in: rows.map((row) => row.id) } },
+      });
+      return result.count;
+    },
+
+    async archiveRoomsWithoutMessages(olderThan, archivedAt) {
+      const result = await prisma.room.updateMany({
+        where: { archivedAt: null, createdAt: { lt: olderThan }, messages: { none: {} } },
+        data: { archivedAt },
+      });
+      return result.count;
+    },
+
+    async deleteArchivedRoomsBefore(cutoff) {
+      const result = await prisma.room.deleteMany({
+        where: { archivedAt: { lt: cutoff } },
+      });
+      return result.count;
+    },
+
+    async deleteGuestsBefore(cutoff) {
+      // A guest who ever wrote a message is kept: their rows would cascade into history
+      // that other people are still reading.
+      const result = await prisma.user.deleteMany({
+        where: {
+          isGuest: true,
+          lastSeenAt: { lt: cutoff },
+          messages: { none: {} },
+        },
+      });
+      return result.count;
     },
 
     async saveTranslation(input) {

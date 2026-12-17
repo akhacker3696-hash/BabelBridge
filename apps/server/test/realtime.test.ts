@@ -36,6 +36,7 @@ import { createFakeProvider } from '../src/providers/index.js';
 import { createMessageService } from '../src/services/messages.js';
 import { createMessageTranslationService } from '../src/services/message-translation.js';
 import { createRoomService } from '../src/services/rooms.js';
+import { createGlossaryService } from '../src/services/glossary.js';
 import { createUserService } from '../src/services/users.js';
 import { createMemoryTranslationCache } from '../src/translation/cache.js';
 import { createTranslationService } from '../src/translation/service.js';
@@ -102,6 +103,7 @@ beforeAll(async () => {
     tokens,
     users: createUserService({ store, tokens }),
     rooms: createRoomService({ store }),
+    glossary: createGlossaryService({ store }),
     messages,
     eviction,
     rateLimiter: generousLimiter(),
@@ -224,6 +226,63 @@ describe('socket handshake', () => {
       socket.once('connect_error', resolve);
     });
     expect(error.data?.code).toBe('AUTH_EXPIRED');
+  });
+});
+
+describe('transport guards', () => {
+  it('drops the connection on a frame over 32 KB without running a handler', async () => {
+    const mira = await guest('Mira', 'pt-BR');
+    const socket = openClient({ token: mira.token });
+    await new Promise<void>((resolve, reject) => {
+      socket.once('connect', () => resolve());
+      socket.once('connect_error', (error: Error) => reject(error));
+    });
+
+    // If the frame reached a handler, the schema would answer with a VALIDATION_ERROR ack.
+    // The transport cap (maxHttpBufferSize: 32 * 1024) closes the socket before that.
+    const outcome = await new Promise<'disconnected' | 'acked'>((resolve) => {
+      const guard = setTimeout(() => resolve('acked'), 2_000);
+      socket.once('disconnect', () => {
+        clearTimeout(guard);
+        resolve('disconnected');
+      });
+      socket.emit(
+        'message:send',
+        {
+          clientId: randomUUID(),
+          roomId: '00000000-0000-4000-8000-000000000000',
+          text: 'a'.repeat(40_000),
+        },
+        () => {
+          clearTimeout(guard);
+          resolve('acked');
+        },
+      );
+    });
+
+    expect(outcome).toBe('disconnected');
+  });
+
+  it('rejects a socket handshake from a foreign Origin', async () => {
+    const mira = await guest('Mira', 'pt-BR');
+    const socket = connect(baseUrl, {
+      path: '/socket.io',
+      transports: ['websocket'],
+      auth: { token: mira.token },
+      extraHeaders: { origin: 'https://evil.example' },
+      forceNew: true,
+      reconnection: false,
+    }) as Client;
+    sockets.push(socket);
+
+    const outcome = await new Promise<string>((resolve) => {
+      socket.once('connect', () => resolve('connected'));
+      socket.once('connect_error', (error: Error & { data?: { code?: string } }) =>
+        resolve(error.data?.code ?? error.message),
+      );
+    });
+
+    expect(outcome).not.toBe('connected');
   });
 });
 
@@ -846,5 +905,60 @@ describe('message:edit', () => {
     expect(denied.ok).toBe(false);
     if (denied.ok) throw new Error('expected a refusal');
     expect(denied.error.code).toBe('FORBIDDEN');
+  });
+
+  it('retranslates from the message source language after the author changes profile language', async () => {
+    const mira = await guest('Mira', 'pt-BR');
+    const kenji = await guest('Kenji', 'ja');
+    const created = await post<{ room: { id: string; code: string } }>(
+      '/api/rooms',
+      { name: 'Edit language room' },
+      mira.token,
+    );
+    await post(`/api/rooms/${created.room.code}/join`, {}, kenji.token);
+
+    const a = await openSocket(mira.token);
+    const b = await openSocket(kenji.token);
+    await join(a, created.room.id, null);
+    await join(b, created.room.id, null);
+
+    const sent = await send(a, created.room.id, 'first text');
+    if (!sent.ok) throw new Error(`send failed: ${sent.error.code}`);
+    // Let the initial fan-out finish so the next translated event is the edit's.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    // A token issued after a profile-language change: the editor is still Mira, but the
+    // session now claims Japanese. The message itself was sent in Portuguese.
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const changedToken = await new SignJWT({ name: 'Mira', lang: 'ja', isGuest: true })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(mira.user.id)
+      .setIssuer('babelbridge')
+      .setAudience('babelbridge-app')
+      .setIssuedAt(issuedAt)
+      .setExpirationTime(issuedAt + 3600)
+      .sign(new TextEncoder().encode(config.jwtSecret));
+    const editor = await openSocket(changedToken);
+    await join(editor, created.room.id, null);
+
+    const retranslated = new Promise<Record<string, TranslationDto>>((resolve) => {
+      b.on('message:translated', (payload) => {
+        if (payload.messageId === sent.data.messageId) resolve(payload.translations);
+      });
+    });
+
+    const ack = await new Promise<Ack<EditMessageResultDto>>((resolve) => {
+      editor.emit(
+        'message:edit',
+        { roomId: created.room.id, messageId: sent.data.messageId, text: 'second text' },
+        resolve,
+      );
+    });
+    expect(ack.ok).toBe(true);
+
+    // If the editor's Japanese were the source, Kenji's `ja` would be skipped as the same
+    // language; the Portuguese source language gives him a fresh translation.
+    const translations = await retranslated;
+    expect(translations.ja?.text).toBe('[ja] second text');
   });
 });

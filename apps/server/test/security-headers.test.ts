@@ -12,6 +12,7 @@ import { createApp } from '../src/http/app.js';
 import { createLogger } from '../src/logger.js';
 import { createMessageService } from '../src/services/messages.js';
 import { createRoomService } from '../src/services/rooms.js';
+import { createGlossaryService } from '../src/services/glossary.js';
 import { createUserService } from '../src/services/users.js';
 import {
   createMemoryIdempotency,
@@ -49,6 +50,7 @@ async function start(config: AppConfig): Promise<{ server: Server; baseUrl: stri
     tokens,
     users: createUserService({ store, tokens }),
     rooms: createRoomService({ store }),
+    glossary: createGlossaryService({ store }),
     messages: createMessageService({
       store,
       sequence: createMemorySequence(),

@@ -62,6 +62,9 @@ backend, and the shared schemas together. Additive changes are allowed; renames 
 | `ROOM_NOT_MEMBER` | Not a member of the room | No |
 | `ROOM_NOT_FOUND` | No room for that id/code | No |
 | `MESSAGE_NOT_FOUND` | Message id not in this room | No |
+| `MUTED` | The room owner muted this member (Phase 6.5) | No — ask the owner |
+| `ROOM_FULL` | The room already has `MAX_ROOM_MEMBERS` (50) | No |
+| `MEMBER_NOT_FOUND` | No such member in this room | No |
 | `RATE_LIMITED` | Per-user/IP/window limit | Yes — after `retryAfterMs` |
 | `PAYLOAD_TOO_LARGE` | Frame or body over the cap | No |
 | `BUDGET_EXHAUSTED` | Translation budget spent | No — until reset |
@@ -200,6 +203,23 @@ has read (FR-36). It is computed from the sequence counter, not `COUNT(*)`, so t
 // 200 — same shape as GET /api/me
 ```
 
+### 2.4 `GET /api/me/sessions` and `POST /api/me/sessions/:sid/revoke` (Phase 6.3 follow-up)
+
+```json
+// 200
+{ "sessions": [{ "sid": "...", "createdAt": "...", "current": true }] }
+```
+
+Newest first, live sessions only (not revoked, not expired). `current` marks the session that made
+the request, so the client can offer "sign out" on the others and not on itself. `POST …/revoke`
+answers `204` and kills that one token; the caller's own session keeps working.
+
+- A `sid` that is not a UUID answers `400 VALIDATION_ERROR` before any store call.
+- A `sid` that is not the caller's, or is already revoked, answers `404 NOT_FOUND` — the same answer
+  for both, so a session id is not a probe. Another account's session is never touched.
+- A guest has no session rows and gets `200` with an empty list; a guest token cannot use the route
+  to revoke anything, because no row belongs to it.
+
 Changing `language` affects **new** messages and the next re-render only; history is not re-rendered
 (FR-03). The server recomputes nothing retroactively.
 
@@ -279,6 +299,20 @@ Query: `?beforeSeq=<int>&limit=<1..100, default 50>`
 }
 ```
 
+### 2.7a `GET /api/rooms/:id/messages/:messageId/edits` (FR-43)
+
+```json
+// 200 — every replaced version, oldest first; `[]` before the first edit
+{ "edits": [{ "text": "Bom dia!", "editedAt": "2026-11-30T17:35:00.000Z" }] }
+```
+
+Any member of the room may read it: the point of the feature is that nobody has to trust the
+author's word about what was said. The current text is **not** in the list; it lives on the message.
+
+- Not a member ⇒ `403 ROOM_NOT_MEMBER`.
+- Unknown message, or a message that belongs to another room ⇒ `404 MESSAGE_NOT_FOUND`.
+- A deleted message takes its history with it, so it answers `404` too.
+
 - Ordered by `seq` **ascending** in the response; the client prepends on scroll-up.
 - `translations` is filtered to the caller's language (plus nothing else) to keep payloads small;
   diagnostics mode may request others via `message:translate`.
@@ -295,6 +329,107 @@ Query: `?beforeSeq=<int>&limit=<1..100, default 50>`
 Owner only. Returns `{ "code": "NEWCODE2" }`. The old code stops resolving immediately (FR-10).
 403 for non-owners.
 
+### 2.9a `GET|PUT /api/rooms/:id/glossary` (FR-44, Phase 6.2)
+
+```json
+// 200 — both verbs answer the stored list, alphabetical
+{ "terms": ["BabelBridge", "Zephyr"] }
+```
+
+`PUT` body: `{ "terms": ["BabelBridge", "Zephyr"] }` — `.strict()`, 1–60 characters each,
+50 terms at most. The list is replaced whole, so a save that drops a term removes it.
+Terms are trimmed and de-duplicated case-insensitively (first spelling wins).
+
+- `GET`: any member. A non-member gets `403 ROOM_NOT_MEMBER`.
+- `PUT`: owner only. A member who is not the owner gets `403 FORBIDDEN`; a stranger gets
+  `403 FORBIDDEN` too, so the answer never reveals the room's owner.
+- 400 `VALIDATION_ERROR` for an unknown key, a one-letter term, or more than 50 terms.
+
+### 2.9b `PUT /api/rooms/:id/members/:userId/mute` (FR-46, Phase 6.5)
+
+Body: `{ "muted": true }` (`.strict()`, boolean). Answer: `{ "userId": "...", "muted": true }`.
+
+The body carries the state, not a toggle, so two tabs cannot flip each other's choice. Muting
+stops `message:send` and `message:edit` from that member with `403 MUTED`; it does not remove
+them, hide their old messages or stop their reads.
+
+- Owner only: `403 FORBIDDEN` for any other caller, including a plain member.
+- Muting yourself: `403 FORBIDDEN` — that is a leave or a sign-out, not moderation.
+- Not a member: `404 MEMBER_NOT_FOUND`.
+- A guest is mappable like any member; the mute lives on the membership, so a rejoin keeps it.
+
+### 2.9c `POST /api/rooms/:id/messages/:messageId/report` and `GET /api/rooms/:id/reports` (FR-45)
+
+Report body: `{ "reason": "spam" | "abuse" | "offensive" | "other" }` (`.strict()`). Answer:
+`204 No Content`, whether this is the first flag or a repeat: one member has one flag per message,
+and the first reason stands.
+
+```json
+// GET /api/rooms/:id/reports — 200, owner only, newest first
+{
+  "reports": [
+    {
+      "messageId": "...",
+      "messageText": "buy this now",
+      "reporterId": "...",
+      "reporterName": "Kenji",
+      "reason": "spam",
+      "createdAt": "2026-12-13T18:02:00.000Z"
+    }
+  ]
+}
+```
+
+- Report: a member of the room only (`403 ROOM_NOT_MEMBER`); not your own message
+  (`403 FORBIDDEN`); the message must be in that room (`404 MESSAGE_NOT_FOUND`).
+- Read: the room's owner only (`403 FORBIDDEN`); a deleted message takes its flags with it.
+
+### 2.9d `GET|PUT /api/rooms/:id/settings` (FR-27, Phase 6.6)
+
+```json
+// 200 — both verbs
+{ "provider": "default", "available": ["default", "deepl"] }
+```
+
+`PUT` body: `{ "provider": "default" | "deepl" }` (`.strict()`). `default` follows
+the server's `PROVIDER`; `deepl` names the only vendor this app talks to (Google was removed on
+2026-12-16, ADR-020). `available` lists only the choices this deployment can actually reach.
+The choice applies to messages sent from now on; stored translations are not rewritten, and the
+cache key includes the provider name. The web Translation panel no longer shows this picker; the
+endpoint stays for API callers.
+
+- `GET`: any member (`403 ROOM_NOT_MEMBER` for a stranger).
+- `PUT`: owner only; anyone else gets `403 FORBIDDEN`.
+- A provider outside `available` gets `400 VALIDATION_ERROR`.
+
+### 2.9e `POST /api/rooms/:id/messages/:messageId/translation-report` and `GET /api/rooms/:id/translation-reports` (FR-27, Phase 6.6)
+
+Report body: `{ "targetLang": "ja" }` (`.strict()`). Answer: `204 No Content`, whether this
+is the first flag or a repeat: one reader has one flag per message and target language.
+
+```json
+// GET /api/rooms/:id/translation-reports — 200, owner only, newest first
+{
+  "reports": [
+    {
+      "messageId": "...",
+      "messageText": "Our new Zephyr release ships on Friday",
+      "targetLang": "ja",
+      "translatedText": "新しいゼファーのリリースは金曜日に公開されます",
+      "reporterId": "...",
+      "reporterName": "Kenji",
+      "createdAt": "2026-12-13T18:02:00.000Z"
+    }
+  ]
+}
+```
+
+- Report: a member of the room only (`403 ROOM_NOT_MEMBER`); the message must be in that
+  room (`404 MESSAGE_NOT_FOUND`); a language with no stored translation gets
+  `400 VALIDATION_ERROR`. The author may flag a translation of their own message.
+- Read: the room's owner only (`403 FORBIDDEN`). A flag is a signal, not a rewrite: the
+  stored translation is unchanged. A deleted or edited message takes its flags with it.
+
 ### 2.10 `GET /api/languages`
 
 ```json
@@ -302,17 +437,19 @@ Owner only. Returns `{ "code": "NEWCODE2" }`. The old code stops resolving immed
 {
   "languages": [
     { "code": "pt-BR", "name": "Português (Brasil)", "nativeName": "Português (Brasil)", "dir": "ltr",
-      "deepl": "PT-BR", "google": "pt" },
+      "deepl": "PT-BR" },
     { "code": "ja", "name": "Japanese", "nativeName": "日本語", "dir": "ltr",
-      "deepl": "JA", "google": "ja" },
+      "deepl": "JA" },
     { "code": "ar", "name": "Arabic", "nativeName": "العربية", "dir": "rtl",
-      "deepl": null, "google": "ar" }
+      "deepl": "AR" }
   ]
 }
 ```
 
-`deepl: null` ⇒ DeepL cannot serve it; the adapter routes to Google or reports
-`TRANSLATION_FAILED` honestly. Never silently translate to the wrong language.
+All 30 languages in the table have a DeepL target code (2026-12-16; Arabic, Hebrew, Hindi, Thai and
+Vietnamese included). `deepl` stays nullable for a future language DeepL cannot serve: there is no
+fallback provider (ADR-020), so the adapter reports `TRANSLATION_FAILED` honestly and the original is
+shown. Never silently translate to the wrong language.
 
 ### 2.11 Operational endpoints
 
@@ -332,8 +469,7 @@ Owner only. Returns `{ "code": "NEWCODE2" }`. The old code stops resolving immed
   "db": "ok",
   "redis": "ok",
   "providers": {
-    "deepl": { "ok": true, "usage": { "count": 18422, "limit": 500000 } },
-    "google": { "ok": false, "detail": "no credentials" }
+    "deepl": { "ok": true, "usage": { "count": 18422, "limit": 500000 } }
   },
   "budget": { "globalUsedToday": 18422, "globalCap": 500000 },
   "limits": { "sendPer10s": 10, "fanoutLangs": 5 }
@@ -428,8 +564,10 @@ Author-only replacement of one message's text (Phase 6.4).
   `translations: {}` and `editedAt` set. The `seq` never changes.
 - Ack first, then `message:edited` to the room, then the normal translation fan-out
   (`message:translated` per language). Clients drop their cached translations on `message:edited`.
-- The sender's language is used as the source again: a user who edits in another language changes
-  the source language for that message. Not detected per edit; documented, not fixed.
+- The message's stored source language (`detectedSourceLang`, the sender's language when the
+  message was sent) is used again, not the editor's current profile language. A row with no stored
+  value falls back to the editor's session language. Edits are not detected: an edit written in
+  another language still keeps the message's source language.
 
 #### `message:delete`
 
@@ -549,8 +687,8 @@ no undo: the deleted text is not recoverable.
   translations: {
     [lang: string]: {
       text: string;
-      status: "translated" | "cached" | "same" | "fallback";
-      provider?: "deepl" | "google";
+      status: "translated" | "cached" | "same";
+      provider?: "deepl" | "fake";
       latencyMs?: number;      // omitted in production
     };
   };
@@ -561,6 +699,24 @@ no undo: the deleted text is not recoverable.
 One event per message, containing **all** target languages that resolved in this pass. Clients merge
 by `messageId` + language; a later event for the same pair overwrites (last write wins, and the
 content is identical anyway).
+
+#### `message:partial` (FR-48)
+
+```ts
+{ messageId: string; roomId: string; targetLang: string; text: string }
+```
+
+Only for a message of 240 characters or more. The translation is done sentence by sentence, and
+this event carries **the text so far** (not the new sentence alone), so a reader can start at the
+first sentence. One event per finished sentence except the last; `message:translated` then arrives
+with the whole text. A client that ignores this event loses only the shorter wait. A client must
+never shorten what it shows: a partial older than the current text is dropped.
+
+Failure rule: when `message:translated` lists a language in `failed`, the client replaces any
+partial for that language with `{ text: <original>, status: "failed" }`. The reader then sees the
+original text and the "translation unavailable" label, never a cut-off sentence presented as the
+whole message. A failure is not undone by a late partial; only a later successful
+`message:translated` (a retry) replaces it.
 
 #### `presence:update`
 
@@ -619,8 +775,7 @@ ack.
 | `translated` | Fresh provider call succeeded | Normal bubble |
 | `cached` | Served from Redis | Normal bubble (identical treatment) |
 | `same` | Source already the reader's language | Normal bubble, no label |
-| `fallback` | Secondary provider served it | Normal bubble, small "via Google" in diagnostics |
-| `failed` | Both providers failed | Original + "Translation unavailable" + retry |
+| `failed` | The provider failed or timed out | Original + "Translation unavailable" + retry |
 | `budget_exhausted` | Cap reached | Original + "Translation paused" (neutral, not an error) |
 
 The client must render all six. A missing case is a UI bug (FR-35).

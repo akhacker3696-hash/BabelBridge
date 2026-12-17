@@ -29,6 +29,8 @@ model User {
 
   memberships RoomMember[]
   messages    Message[]
+  reports     MessageReport[]
+  translationReports TranslationReport[]
   ownedRooms  Room[]
   sessions    Session[]
 
@@ -42,12 +44,15 @@ model Room {
   code            String    @unique @db.VarChar(12)
   defaultLanguage String    @map("default_language") @db.VarChar(10)
   ownerId         String    @map("owner_id") @db.Uuid
+  // The owner's translator choice (Phase 6.6): 'default' or a vendor name.
+  provider        String    @default("default") @db.VarChar(16)
   createdAt       DateTime  @default(now()) @map("created_at")
   archivedAt      DateTime? @map("archived_at")
 
-  owner    User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner    User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   members  RoomMember[]
   messages Message[]
+  glossary RoomGlossaryTerm[]
 
   @@index([createdAt])
   @@map("rooms")
@@ -60,6 +65,8 @@ model RoomMember {
   joinedAt    DateTime   @default(now()) @map("joined_at")
   // Highest message `seq` this member has seen (Phase 6.7). Monotonic by contract.
   lastReadSeq BigInt     @default(0) @map("last_read_seq")
+  // The owner stopped this member from sending (Phase 6.5); null means they may speak.
+  mutedAt     DateTime?  @map("muted_at")
 
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -89,7 +96,10 @@ model Message {
 
   room         Room                 @relation(fields: [roomId], references: [id], onDelete: Cascade)
   author       User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  translations MessageTranslation[]
+  translations      MessageTranslation[]
+  edits             MessageEdit[]
+  reports           MessageReport[]
+  translationReports TranslationReport[]
 
   // Durability backstop for idempotency, even if the Redis key is lost (07 §3.1).
   @@unique([authorId, clientId])
@@ -110,6 +120,65 @@ model Session {
 
   @@index([userId, revokedAt])
   @@map("sessions")
+}
+
+// Phase 6.5 — one flag per member per message. A repeat report is the same row, not a
+// second signal, so the owner's list cannot be flooded by one person.
+model MessageReport {
+  messageId  String   @map("message_id") @db.Uuid
+  reporterId String   @map("reporter_id") @db.Uuid
+  reason     String   @db.VarChar(16)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, reporterId])
+  @@index([reporterId])
+  @@map("message_reports")
+}
+
+// Phase 6.2 — terms this room leaves untranslated: names, product terms, internal jokes.
+// One row per term, owner-managed, in the owner's own spelling.
+model RoomGlossaryTerm {
+  roomId    String   @map("room_id") @db.Uuid
+  term      String   @db.VarChar(60)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, term])
+  @@map("room_glossary_terms")
+}
+
+// Phase 6.6 — one reader's flag that a translation is wrong. One row per reader, target
+// language and message; the translation stays as stored, the owner decides what to do.
+model TranslationReport {
+  messageId  String   @map("message_id") @db.Uuid
+  targetLang String   @map("target_lang") @db.VarChar(10)
+  reporterId String   @map("reporter_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, targetLang, reporterId])
+  @@index([reporterId])
+  @@map("translation_reports")
+}
+
+// Phase 6.4 gap: one row per replaced version, so an edit never hides what was said.
+// The message row keeps the current text; this table is history only.
+model MessageEdit {
+  id        String   @id @default(uuid()) @db.Uuid
+  messageId String   @map("message_id") @db.Uuid
+  text      String   @db.Text
+  editedAt  DateTime @map("edited_at")
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, editedAt])
+  @@map("message_edits")
 }
 
 model MessageTranslation {

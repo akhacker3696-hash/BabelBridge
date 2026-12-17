@@ -60,7 +60,7 @@ export function PresenceBar({ presence, typers, currentUserId }: Props): JSX.Ele
             <li
               key={member.userId}
               className={[
-                'flex items-center gap-1 rounded-full border py-0.5 pl-0.5 pr-2',
+                'flex items-center gap-1 rounded-full border py-0.5 ps-0.5 pe-2',
                 isSelf
                   ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200'
                   : 'border-neutral-200 bg-white text-neutral-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300',

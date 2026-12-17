@@ -2,12 +2,14 @@
   "app": {
     "name": "SignBridge",
     "tagline": "Type in your language. Everyone reads in theirs.",
-    "about": "Messages are translated on our server, never in your browser, and the sender's original is always one click away. This build runs a stand-in translator, so the output is marked rather than natural.",
+    "about": "Messages are translated on our server, never in your browser, and the sender's original is always one click away.",
     "footer": "Translated on our server from the original text. Not end-to-end encrypted."
   },
   "common": {
     "dismiss": "Dismiss",
     "yourLanguage": "your language",
+    "uiLanguage": "Interface language",
+    "uiLanguageAuto": "Match my language",
     "someone": "Someone"
   },
   "join": {
@@ -69,7 +71,8 @@
     "connecting": "Connecting",
     "offline": "Offline",
     "notConnectedTitle": "Not connected",
-    "leave": "Leave"
+    "leave": "Leave",
+    "more": "More options"
   },
   "banner": {
     "connecting": "Connecting…",
@@ -111,6 +114,12 @@
     "editSave": "Save",
     "editSaving": "Saving…",
     "edited": "Edited",
+    "report": "Report",
+    "reported": "Reported",
+    "editsTitle": "Earlier versions",
+    "editsLoading": "Loading…",
+    "editsNone": "No earlier versions were stored.",
+    "editsFailed": "Could not load the earlier versions.",
     "sending": "Sending…",
     "queued": "Will send when you're online.",
     "notSent": "Not sent.",
@@ -125,12 +134,34 @@
     "typingMany": "{count} people are typing…",
     "you": "{name} (you)"
   },
+  "moderation": {
+    "open": "Moderation",
+    "title": "Moderation",
+    "members": "Who can speak",
+    "muted": "muted",
+    "mute": "Mute",
+    "unmute": "Allow to speak",
+    "reports": "Reported messages",
+    "noMembers": "Nobody else is in the room yet.",
+    "noReports": "No messages have been reported.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load the moderation list.",
+    "reportFailed": "Could not send the report.",
+    "reasons": {
+      "spam": "Spam",
+      "abuse": "Abuse",
+      "offensive": "Offensive",
+      "other": "Other"
+    },
+    "saveFailed": "Could not change that member."
+  },
   "composer": {
     "placeholder": "Message in {language}…",
     "label": "Message in {language}",
     "send": "Send",
     "tooLong": "{max} characters maximum",
     "counter": "{used}/{max}",
+    "muted": "The room owner muted you. You cannot send messages right now.",
     "hint": "Enter to send · Shift+Enter for a new line"
   },
   "rooms": {
@@ -146,13 +177,47 @@
     "owner": "owner",
     "member": "member"
   },
+  "glossary": {
+    "open": "Glossary",
+    "title": "Room glossary",
+    "readOnly": "The room owner keeps this list; every member can read it.",
+    "placeholder": "BabelBridge\nZephyr",
+    "loading": "Loading…",
+    "loadFailed": "Could not load the glossary.",
+    "save": "Save",
+    "empty": "No terms yet.",
+    "openTitle": "The room's own words, kept out of translation",
+    "hint": "These words are never translated. One term per line, up to 50.",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "saveFailed": "Could not save the glossary."
+  },
+  "settings": {
+    "open": "Translation",
+    "title": "Translation",
+    "loadFailed": "Could not load the translation settings.",
+    "feedback": "Reports of wrong translations",
+    "loading": "Loading…",
+    "noFeedback": "No translations have been reported.",
+    "wrong": "This is wrong",
+    "wrongSent": "Thanks, reported",
+    "wrongFailed": "Could not send the report. Try again."
+  },
+  "devices": {
+    "title": "Signed in on",
+    "thisDevice": "this device",
+    "signOut": "Sign out",
+    "loading": "Loading…",
+    "none": "No other devices.",
+    "failed": "Could not load your devices."
+  },
   "profile": {
     "label": "Your profile",
     "yourName": "Your name",
     "youReadAndWriteIn": "You read and write in",
     "note": "New messages arrive in your language. Older messages keep what they already had.",
     "save": "Save",
-    "saving": "Saving…",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "saving": "Saving…"
   }
 }

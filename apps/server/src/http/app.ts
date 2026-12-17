@@ -3,13 +3,18 @@
  * Postgres or Redis (08-TESTING §2).
  */
 
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import type { Express } from 'express';
 import type { AppConfig } from '../config.js';
 import type { Logger } from '../logger.js';
 import type { DependencyState } from '../providers/index.js';
+import type { GlossaryService } from '../services/glossary.js';
 import type { MessageService } from '../services/messages.js';
 import type { RoomService } from '../services/rooms.js';
+import type { RoomSettingsService } from '../services/room-settings.js';
+import type { TranslationFeedbackService } from '../services/translation-feedback.js';
 import type { UserService } from '../services/users.js';
 import type { AccountService } from '../services/accounts.js';
 import type { TokenService } from '../auth/tokens.js';
@@ -43,6 +48,12 @@ export type AppDeps = {
   readonly accounts?: AccountService;
   readonly rooms: RoomService;
   readonly messages: MessageService;
+  /** Phase 6.2: the room's own terms (FR-44). */
+  readonly glossary: GlossaryService;
+  /** Phase 6.6: per-room translator choice. Optional for HTTP-only tests. */
+  readonly roomSettings?: RoomSettingsService;
+  /** Phase 6.6: readers flag a translation as wrong. Optional for HTTP-only tests. */
+  readonly translationFeedback?: TranslationFeedbackService;
   /** Present once the socket layer is attached; HTTP-only callers get a no-op. */
   readonly eviction?: RoomEvictor;
   /** Shared with the socket layer so both count the same caller (C-08). */
@@ -54,7 +65,8 @@ export function createApp(deps: AppDeps): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  // Only trust X-Forwarded-For when the deployment says a proxy sits in front.
+  app.set('trust proxy', config.trustProxy === 0 ? false : config.trustProxy);
 
   const rateLimiter = deps.rateLimiter ?? createRateLimiter({ limits: config.rateLimits });
 
@@ -129,17 +141,42 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
   app.use('/api/languages', languageRoutes());
-  app.use('/api/me', requireAuth(deps.tokens), meRoutes(deps.users));
+  app.use('/api/me', requireAuth(deps.tokens), meRoutes(deps.users, deps.accounts));
   app.use(
     '/api/rooms',
     requireAuth(deps.tokens),
     roomRoutes({
       rooms: deps.rooms,
       messages: deps.messages,
+      glossary: deps.glossary,
       eviction: deps.eviction ?? NOOP_ROOM_EVICTOR,
       rateLimiter,
+      ...(deps.roomSettings === undefined ? {} : { settings: deps.roomSettings }),
+      ...(deps.translationFeedback === undefined
+        ? {}
+        : { feedback: deps.translationFeedback }),
     }),
   );
+
+  // Same-origin SPA hosting (09-DEVOPS §4.1): one public origin covers REST, WebSocket
+  // and the static bundle, so CORS stays tight and the client's relative URLs work.
+  if (config.webDist !== undefined) {
+    const webRoot = path.resolve(config.webDist);
+    const indexPath = path.join(webRoot, 'index.html');
+    if (!existsSync(indexPath)) {
+      throw new Error(`WEB_DIST is set but no index.html exists at ${indexPath}.`);
+    }
+    app.use(express.static(webRoot, { index: false }));
+    app.get('*', (req, res, next) => {
+      // Unknown API paths stay the JSON 404 envelope, never the SPA shell.
+      if (req.path === '/api' || req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.sendFile(indexPath);
+    });
+  }
 
   app.use(notFound());
   app.use(errorHandler(logger));

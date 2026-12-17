@@ -7,12 +7,16 @@ import { randomInt } from 'node:crypto';
 import {
   AppError,
   DEFAULT_LANGUAGE,
+  MAX_ROOM_MEMBERS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   type CreateRoomInput,
   type MemberDto,
+  type MemberMuteDto,
   type MemberRole,
+  type ReportReason,
   type RoomMembersDto,
+  type RoomReportsDto,
   type RoomSummaryDto,
 } from '@babelbridge/shared';
 import { RoomCodeCollisionError, type Store } from '../store/ports.js';
@@ -48,6 +52,22 @@ export type RoomService = {
    * Returns the stored value; a lower request changes nothing (Phase 6.7).
    */
   markRead(userId: string, roomId: string, upToSeq: number): Promise<number>;
+  /** Owner-only: stops or allows one member's messages (FR-46). */
+  setMemberMuted(
+    userId: string,
+    roomId: string,
+    targetId: string,
+    muted: boolean,
+  ): Promise<MemberMuteDto>;
+  /** Any member flags one message; a repeat flag changes nothing (FR-45). */
+  reportMessage(
+    userId: string,
+    roomId: string,
+    messageId: string,
+    reason: ReportReason,
+  ): Promise<void>;
+  /** Owner-only: every flag in this room, newest first (FR-45). */
+  listReports(userId: string, roomId: string): Promise<RoomReportsDto>;
 };
 
 export function createRoomService(deps: {
@@ -105,6 +125,14 @@ export function createRoomService(deps: {
       const room = await store.findRoomByCode(code);
       if (room === null) throw new AppError('ROOM_NOT_FOUND');
 
+      // A member who is already in keeps their seat, even when the room is full: a rejoin
+      // is not a new membership, and the owner must not lock themselves out (FR-47).
+      if ((await store.findMembership(room.id, userId)) === null) {
+        if ((await store.countMembers(room.id)) >= MAX_ROOM_MEMBERS) {
+          throw new AppError('ROOM_FULL');
+        }
+      }
+
       // Idempotent upsert; the owner keeps `owner` and cannot be demoted by rejoining.
       await store.addMember(room.id, userId, room.ownerId === userId ? 'owner' : 'member');
       return getForMember(userId, room.id);
@@ -142,6 +170,55 @@ export function createRoomService(deps: {
       }
 
       throw new AppError('INTERNAL', 'Could not allocate a room code. Try again.');
+    },
+
+    async setMemberMuted(userId, roomId, targetId, muted) {
+      const room = await store.findRoomById(roomId);
+      if (room === null) throw new AppError('ROOM_NOT_FOUND');
+
+      const role = await store.findMembership(roomId, userId);
+      if (role === null) throw new AppError('ROOM_NOT_MEMBER');
+      if (role !== 'owner') throw new AppError('FORBIDDEN');
+      // Nobody mutes themselves: that is a sign-out or a leave, not moderation.
+      if (targetId === userId) throw new AppError('FORBIDDEN', 'You cannot mute yourself.');
+
+      const applied = await store.setMuted(roomId, targetId, muted);
+      // Not a member: say so, and reveal nothing about users who were never here.
+      if (applied === null) throw new AppError('MEMBER_NOT_FOUND');
+      return { userId: targetId, muted: applied };
+    },
+
+    async reportMessage(userId, roomId, messageId, reason) {
+      await requireMember(userId, roomId);
+
+      const record = await store.findMessageById(messageId);
+      // Another room's message answers "not found": its existence is not ours to reveal.
+      if (record === null || record.roomId !== roomId) throw new AppError('MESSAGE_NOT_FOUND');
+      if (record.authorId === userId) {
+        throw new AppError('FORBIDDEN', 'You cannot report your own message.');
+      }
+
+      await store.saveReport({ messageId, reporterId: userId, reason });
+    },
+
+    async listReports(userId, roomId) {
+      const room = await store.findRoomById(roomId);
+      if (room === null) throw new AppError('ROOM_NOT_FOUND');
+      // A member who is not the owner gets the same answer as a stranger: no list exists
+      // for them, and the room's owner is not something they need to learn from an error.
+      if (room.ownerId !== userId) throw new AppError('FORBIDDEN');
+
+      const reports = await store.listReports(roomId);
+      return {
+        reports: reports.map((report) => ({
+          messageId: report.messageId,
+          messageText: report.messageText,
+          reporterId: report.reporterId,
+          reporterName: report.reporterName,
+          reason: report.reason,
+          createdAt: report.createdAt.toISOString(),
+        })),
+      };
     },
 
     async markRead(userId, roomId, upToSeq) {

@@ -3,13 +3,17 @@
  * a number, so the wire shape cannot drift between REST and socket paths (G1).
  */
 
-import type {
-  MemberDto,
-  MessageDto,
-  RoomSummaryDto,
-  SessionUser,
-  TranslationDto,
-  UserDto,
+import {
+  PROVIDER_PREFERENCES,
+  REPORT_REASONS,
+  type MemberDto,
+  type MessageDto,
+  type ProviderPreference,
+  type ReportReason,
+  type RoomSummaryDto,
+  type SessionUser,
+  type TranslationDto,
+  type UserDto,
 } from '@babelbridge/shared';
 import type {
   MemberRecord,
@@ -37,6 +41,13 @@ export function toSessionUser(user: UserRecord): SessionUser {
   };
 }
 
+/** A stored vendor name this build no longer knows falls back to the server default. */
+export function toProviderPreference(value: string): ProviderPreference {
+  return PROVIDER_PREFERENCES.includes(value as ProviderPreference)
+    ? (value as ProviderPreference)
+    : 'default';
+}
+
 export function toRoomSummary(room: RoomRecord, memberCount: number): RoomSummaryDto {
   return {
     id: room.id,
@@ -46,7 +57,13 @@ export function toRoomSummary(room: RoomRecord, memberCount: number): RoomSummar
     ownerId: room.ownerId,
     createdAt: room.createdAt.toISOString(),
     memberCount,
+    provider: room.provider,
   };
+}
+
+/** A stored reason the enum no longer knows is 'other', never an unbranded string. */
+export function toReportReason(value: string): ReportReason {
+  return REPORT_REASONS.includes(value as ReportReason) ? (value as ReportReason) : 'other';
 }
 
 export function toMemberDto(member: MemberRecord): MemberDto {
@@ -56,6 +73,7 @@ export function toMemberDto(member: MemberRecord): MemberDto {
     language: member.language,
     role: member.role,
     lastReadSeq: member.lastReadSeq,
+    muted: member.muted,
   };
 }
 

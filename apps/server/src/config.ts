@@ -13,13 +13,17 @@ import { DEFAULT_RATE_LIMITS, type RateLimits } from './security/rate-limit.js';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type AppEnv = 'local' | 'preview' | 'production';
-export type ProviderName = 'deepl' | 'google' | 'fake';
+export type ProviderName = 'deepl' | 'fake';
 
 export type AppConfig = {
   readonly appEnv: AppEnv;
   readonly appOrigin: string;
   readonly host: string;
   readonly port: number;
+  /** Reverse-proxy hops trusted for client-IP derivation; 0 means off. */
+  readonly trustProxy: number;
+  /** Absolute or relative path to the built SPA; undefined means API only. */
+  readonly webDist: string | undefined;
   readonly logLevel: LogLevel;
   readonly version: string;
   readonly commit: string;
@@ -30,8 +34,6 @@ export type AppConfig = {
   readonly provider: ProviderName;
   readonly deeplApiKey: string | undefined;
   readonly deeplApiUrl: string;
-  readonly googleProjectId: string | undefined;
-  readonly googleCredentialsJson: string | undefined;
   /** Deadline for one provider call (docs/03 §5.3). */
   readonly providerTimeoutMs: number;
   /** Circuit breaker knobs (docs/03 §5.3, C-16). */
@@ -113,6 +115,16 @@ const EnvSchema = z
       .default('http://localhost:5173'),
     HOST: z.string().min(1).default('127.0.0.1'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+    // Trusted reverse-proxy hops for per-IP limits. 0 (default) ignores X-Forwarded-For,
+    // so a direct client cannot spoof its IP. Set 1 behind one proxy (Render, nginx).
+    TRUST_PROXY: z.coerce
+      .number()
+      .int('TRUST_PROXY must be a whole number.')
+      .min(0, 'TRUST_PROXY must be 0 or more.')
+      .max(10, 'TRUST_PROXY must be at most 10.')
+      .default(0),
+    // Built SPA folder served from the same origin; unset in local API-only runs.
+    WEB_DIST: z.string().min(1).optional(),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     APP_VERSION: z.string().min(1).default('0.1.0'),
     APP_COMMIT: z.string().min(1).default('dev'),
@@ -142,11 +154,10 @@ const EnvSchema = z
     /** `memory` is a local-only convenience for machines without Docker (docs/09 §9). */
     STORE: z.enum(['postgres', 'memory']).default('postgres'),
 
-    PROVIDER: z.enum(['deepl', 'google', 'fake']).default('fake'),
+    // DeepL is the only real translator; `fake` stays for tests and offline work.
+    PROVIDER: z.enum(['deepl', 'fake']).default('fake'),
     DEEPL_API_KEY: z.string().optional(),
     DEEPL_API_URL: z.string().url().default('https://api-free.deepl.com'),
-    GOOGLE_PROJECT_ID: z.string().optional(),
-    GOOGLE_APPLICATION_CREDENTIALS_JSON: z.string().optional(),
 
     PROVIDER_TIMEOUT_MS: positiveInt(30_000, 'PROVIDER_TIMEOUT_MS').default(2_500),
     PROVIDER_BREAKER_FAILURES: positiveInt(100, 'PROVIDER_BREAKER_FAILURES').default(5),
@@ -169,16 +180,6 @@ const EnvSchema = z
 
     if (env.PROVIDER === 'deepl' && (env.DEEPL_API_KEY ?? '').trim() === '') {
       fail('DEEPL_API_KEY', 'PROVIDER=deepl requires DEEPL_API_KEY. Use PROVIDER=fake to work without a key.');
-    }
-    if (
-      env.PROVIDER === 'google' &&
-      ((env.GOOGLE_PROJECT_ID ?? '').trim() === '' ||
-        (env.GOOGLE_APPLICATION_CREDENTIALS_JSON ?? '').trim() === '')
-    ) {
-      fail(
-        'GOOGLE_PROJECT_ID',
-        'PROVIDER=google requires GOOGLE_PROJECT_ID and GOOGLE_APPLICATION_CREDENTIALS_JSON.',
-      );
     }
 
     if (env.APP_ENV !== 'production') return;
@@ -241,6 +242,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appOrigin: value.APP_ORIGIN,
     host: value.HOST,
     port: value.PORT,
+    trustProxy: value.TRUST_PROXY,
+    webDist: value.WEB_DIST,
     logLevel: value.LOG_LEVEL,
     version: value.APP_VERSION,
     commit: value.APP_COMMIT,
@@ -251,8 +254,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     provider: value.PROVIDER,
     deeplApiKey: value.DEEPL_API_KEY,
     deeplApiUrl: value.DEEPL_API_URL,
-    googleProjectId: value.GOOGLE_PROJECT_ID,
-    googleCredentialsJson: value.GOOGLE_APPLICATION_CREDENTIALS_JSON,
     providerTimeoutMs: value.PROVIDER_TIMEOUT_MS,
     breaker: {
       failureThreshold: value.PROVIDER_BREAKER_FAILURES,

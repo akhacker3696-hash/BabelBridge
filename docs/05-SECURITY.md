@@ -11,7 +11,7 @@ connection, a paid third-party API behind it, and user-generated text rendered i
 
 | # | Asset | Impact if lost |
 |---|-------|----------------|
-| A1 | DeepL / Google credentials | Direct financial loss, service shutdown |
+| A1 | DeepL credentials | Direct financial loss, service shutdown |
 | A2 | Message plaintext | Privacy breach; the core promise |
 | A3 | Session tokens | Impersonation |
 | A4 | Room contents / membership | Private conversation disclosure |
@@ -26,7 +26,7 @@ graph TB
     PG[(Postgres)]
     RD[(Redis)]
     ENV[Secrets / env]
-    MT[DeepL / Google]
+    MT[DeepL]
     B -->|HTTPS/WSS: TB1| API
     API -->|private net: TB2| PG
     API -->|private net: TB2| RD
@@ -164,13 +164,16 @@ Every event and route parses a shared Zod schema:
 
 ### C-08 Rate limiting
 
-Redis counters keyed by identity + window, atomic via `INCR`+`EXPIRE` or one Lua script. On limit:
-`RATE_LIMITED` + `retryAfterMs`. Never expose global counters. Table in §5.
+In-process sliding-window counters keyed by identity + window (ADR-015: per node until the Redis
+adapter lands). Per-IP keys use the socket address, or the address appended by the outermost trusted
+proxy when `TRUST_PROXY` sets the hop count; `X-Forwarded-For` is ignored when it is `0` (default),
+so a direct client cannot spoof a fresh allowance. On limit: `RATE_LIMITED` + `retryAfterMs`. Never
+expose global counters. Table in §5.
 
 ### C-09 Secret management
 
-- Env only: `JWT_SECRET`, `DEEPL_API_KEY`, `GOOGLE_APPLICATION_CREDENTIALS_JSON`, `DATABASE_URL`,
-  `REDIS_URL`, `APP_ORIGIN`.
+- Env only: `JWT_SECRET`, `DEEPL_API_KEY`, `GOOGLE_APPLICATION_CREDENTIALS_JSON`,
+  `DATABASE_URL`, `REDIS_URL`, `APP_ORIGIN`.
 - `.env` gitignored; `.env.example` has placeholders; boot validates shape.
 - Keys never logged (dev may print `set (…last4)`), never in a URL query (leaks via logs/Referer),
   never in errors, never to the client.
@@ -235,8 +238,7 @@ broadcasts, or translations. Correctness (FR-15) and cost control in one.
 
 ### C-18 Origin and cross-site controls
 
-- Socket.IO `cors.origin` = explicit allowlist (`APP_ORIGIN` + `http://localhost:5173` in dev), never
-  `*`. In production, `allowRequest` rejects missing/foreign `Origin`.
+- Socket.IO `cors.origin` = explicit allowlist (`APP_ORIGIN` + `http://localhost:5173` in dev), never `*`. `allowRequest` rejects a foreign `Origin`; a request with no `Origin` header (non-browser client) still needs a valid token. Set `TRUST_PROXY` to the number of reverse-proxy hops so per-IP limits key on the real client address.
 - Express CORS: same allowlist, `credentials: false` (bearer header, not cookie).
 - No cookie auth ⇒ no CSRF surface. If cookies are added, `SameSite` + double-submit in the same PR.
 
@@ -358,25 +360,25 @@ plan is fiction.
 ## 9. Pre-demo security checklist
 
 ```
-[ ] Boot fails on missing/weak JWT_SECRET, DATABASE_URL, REDIS_URL
-[ ] JWT verification pins HS256; alg:none rejected (test exists)
-[ ] Socket handshake rejects missing/expired/invalid tokens (test exists)
-[ ] Full authorization matrix (C-24) passes, automated
-[ ] Every socket event and REST body validated with a .strict() Zod schema
-[ ] Oversized frame (>32 KB) rejected at the transport
-[ ] Rate limits active and asserted by tests (send, connect, join, translate)
-[ ] Per-user and global character budgets enforced; degrade path observed manually once
-[ ] MAX_FANOUT_LANGS enforced; 6 languages ⇒ ≤5 provider calls (test)
-[ ] No dangerouslySetInnerHTML in the repo (grep)
-[ ] Message text rendered as text; bidi/zero-width controls stripped
-[ ] CSP + HSTS + nosniff + frame-ancestors present (check response headers, not the config)
-[ ] Socket CORS allowlist rejects a foreign Origin (manual curl test)
-[ ] No secret in the client bundle: grep dist for key prefixes and 'DEEPL'
-[ ] Logs contain no message text (canary test)
-[ ] Provider errors mapped to our codes; no provider body in any response
-[ ] Redis/Postgres not publicly reachable; Redis password set
-[ ] npm audit --omit=dev clean or accepted in the risk register
-[ ] Graceful shutdown observed: SIGTERM mid-send loses nothing
+[x] Boot fails on missing/weak JWT_SECRET, DATABASE_URL, REDIS_URL — 2026-12-16: `test/config.test.ts` ("fails when DATABASE_URL is missing", "fails when REDIS_URL is missing", "rejects a short JWT_SECRET", "rejects a placeholder JWT_SECRET")
+[x] JWT verification pins HS256; alg:none rejected (test exists) — 2026-12-16: `apps/server/src/auth/tokens.ts` verifies with `algorithms: ['HS256']`; `test/tokens.test.ts` "rejects an unsigned alg:none token" and "rejects a token signed with another secret"
+[x] Socket handshake rejects missing/expired/invalid tokens (test exists) — 2026-12-16: `test/realtime.test.ts` "rejects a missing token with AUTH_REQUIRED" and "rejects an expired token with AUTH_EXPIRED"; `test/authorization-matrix.test.ts` socket principals
+[x] Full authorization matrix (C-24) passes, automated — 2026-12-16: `test/authorization-matrix.test.ts` (REST and socket: no token, expired token, non-member, membership revoked); runs in `npm run test:unit`
+[x] Every socket event and REST body validated with a .strict() Zod schema — 2026-12-16 by code audit: all 22 object schemas in `packages/shared/src/schemas.ts` end in `.strict()`; `test/schemas.test.ts` rejects a smuggled `userId` and `translatedText`; `test/realtime.test.ts` rejects `userId` on the socket
+[x] Oversized frame (>32 KB) rejected at the transport — 2026-12-16: `test/realtime.test.ts` "drops the connection on a frame over 32 KB without running a handler" (a 40 000-character send closes the socket before any ack); `maxHttpBufferSize: 32 * 1024` in `apps/server/src/realtime/server.ts`
+[x] Rate limits active and asserted by tests (send, connect, join, translate) — 2026-12-16: `test/rate-limit.test.ts` asserts the auth, recover, join and send caps, plus "refuses the handshake past the per-IP connect cap" and "refuses the translate event past the per-user cap with an ack"
+[x] Per-user and global character budgets enforced; degrade path observed manually once — 2026-12-17: automated proof in `test/budget.test.ts` and `test/translation.test.ts`; manual check on the built server served with `APP_ENV=preview`, `PROVIDER=fake`, `BUDGET_GUEST_MONTHLY_CHARS=1`: Mira (en) sent "hello budget", Kenji (ja) saw the original ``hello budget`` marked ``翻訳を停止中`` (translation paused), and the log showed `translation.budget_paused` (scope user, capChars 1) then `translation.resolved` with `status: budget_exhausted`, `provider: null` — no provider call
+[x] MAX_FANOUT_LANGS enforced; 6 languages ⇒ ≤5 provider calls (test) — 2026-12-16: `test/translation.test.ts` "never exceeds MAX_FANOUT_LANGS provider calls"
+[x] No dangerouslySetInnerHTML in the repo (grep) — 2026-12-16: `npm run lint` → `lint: clean (4 roots, no findings)` (the lint scan forbids it); grep of `apps/server/src`, `apps/web/src`, `packages/shared/src` finds none
+[x] Message text rendered as text; bidi/zero-width controls stripped — 2026-12-16: `test/schemas.test.ts` (C-12: bidi overrides and zero-width characters stripped, control characters rejected, combining-mark cap; "rejects a message made only of invisible characters"); React renders message text as text
+[x] CSP + HSTS + nosniff + frame-ancestors present (check response headers, not the config) — 2026-12-16: `test/security-headers.test.ts` reads real response headers: CSP has `default-src 'self'`, `script-src 'self'`, `frame-ancestors 'none'`, no `unsafe-eval`; HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` are present
+[x] Socket CORS allowlist rejects a foreign Origin (manual curl test) — 2026-12-16 by automated handshake: `test/realtime.test.ts` "rejects a socket handshake from a foreign Origin". The first run failed: Socket.IO's `cors` option only guards HTTP polling, so a WebSocket upgrade from `https://evil.example` connected. Fixed with `allowRequest` in `apps/server/src/realtime/server.ts`: an `Origin` header must be in `allowedOrigins`, and a client with no `Origin` header still needs a valid token
+[x] No secret in the client bundle: grep dist for key prefixes and 'DEEPL' — 2026-12-16, fresh build (`npm --prefix apps/web run build`, exit 0): 0 `DEEPL_API_KEY`, 0 uppercase `DEEPL`, 0 `sk-`, no key value; one `:fx` match is the minified identifier `join:fx`. Lowercase `deepl` appears only in the language table and translator labels
+[x] Logs contain no message text (canary test) — 2026-12-16: `test/log-redaction.test.ts` (C-11 canary; message and translation paths; credentials dropped at any depth)
+[x] Provider errors mapped to our codes; no provider body in any response — 2026-12-16: `test/deepl.test.ts` (upstream body stays out of `error.message`; transport and abort map to our codes; malformed or oversized answers map to `PROVIDER_UNAVAILABLE`/`PROVIDER_TIMEOUT`). DeepL is the only real provider since ADR-020
+[ ] Redis/Postgres not publicly reachable; Redis password set — OPEN (deploy check): repo side proven by `test/config.test.ts` "production datastore exposure (C-21)" (refuses passwordless or local-password Redis and local DB password in production) and `docker-compose.yml` binds 127.0.0.1; the reachability of a deployed host needs a manual check
+[x] npm audit --omit=dev clean or accepted in the risk register — 2026-12-16: `bun audit --production` reports 2 high (`ws`, `zod`); both are recorded and accepted with a named action in ADR-017 (`docs/11`) and R-16. No bump without approval
+[ ] Graceful shutdown observed: SIGTERM mid-send loses nothing — OPEN: drain logic is unit-tested (`test/shutdown.test.ts`: drains in-flight persistence, deadline, second signal ignored); a live SIGTERM during a send is not recorded. Needs one manual check
 
 Checked by: __________________  Date: __________  Commit: __________
 ```

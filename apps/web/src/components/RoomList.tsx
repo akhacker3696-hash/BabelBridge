@@ -44,7 +44,7 @@ export function RoomList({ token, currentRoomId, onSwitch, switchingTo }: Props)
           : strings.rooms.toggle}
       </summary>
 
-      <div className="absolute left-0 top-9 z-20 w-64 rounded-xl border border-neutral-200 bg-white p-2 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+      <div className="absolute start-0 top-9 z-20 w-64 rounded-xl border border-neutral-200 bg-white p-2 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
         {error !== null && (
           <div className="px-2 py-1.5 text-xs text-red-700 dark:text-red-400">
             <p>{error}</p>

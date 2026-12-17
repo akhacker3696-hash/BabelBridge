@@ -11,6 +11,7 @@ import { initRoom } from '../lib/chat-store';
 import { loadRooms } from '../lib/rooms';
 import { setSession, useSession, type Session } from '../lib/session';
 import { AccountPanel } from './AccountPanel';
+import { UiLanguageSelect } from './UiLanguageSelect';
 
 type Mode = 'join' | 'create';
 
@@ -111,6 +112,9 @@ export function JoinScreen(): JSX.Element {
           onSubmit={(event) => void submit(event)}
           className="rounded-2xl border border-indigo-100 bg-white p-8 shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
         >
+        <div className="flex justify-end">
+          <UiLanguageSelect />
+        </div>
         <h1 className="text-2xl font-semibold tracking-tight">{strings.app.name}</h1>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
           {strings.app.tagline}

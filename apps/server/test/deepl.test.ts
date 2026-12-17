@@ -76,7 +76,11 @@ describe('canonicalFromDeepL', () => {
   it('maps vendor codes back to ours, region included', () => {
     expect(canonicalFromDeepL('PT')).toBe('pt-BR');
     expect(canonicalFromDeepL('pt-br')).toBe('pt-BR');
+    expect(canonicalFromDeepL('PT-PT')).toBe('pt-PT');
     expect(canonicalFromDeepL('JA')).toBe('ja');
+    expect(canonicalFromDeepL('ZH')).toBe('zh-CN');
+    expect(canonicalFromDeepL('ZH-HANS')).toBe('zh-CN');
+    expect(canonicalFromDeepL('ZH-HANT')).toBe('zh-TW');
   });
 
   it('falls back to the base language for regional forms', () => {
@@ -89,13 +93,37 @@ describe('canonicalFromDeepL', () => {
 });
 
 describe('createDeepLProvider', () => {
-  it('reports only the languages DeepL can serve', () => {
+  it('reports every table language DeepL can serve', () => {
     const { fetchImpl } = stubFetch(() => jsonResponse({}));
     const provider = createDeepLProvider({ apiKey: FREE_KEY, apiUrl: '', fetchImpl });
     expect(provider.supports('ja')).toBe(true);
-    // The table marks Hindi as DeepL-unsupported, and `supports` is the runtime gate.
-    expect(provider.supports('hi')).toBe(false);
+    // Arabic, Hebrew, Hindi, Thai and Vietnamese are live DeepL targets (2026-12-16).
+    for (const code of ['ar', 'he', 'hi', 'th', 'vi']) {
+      expect(provider.supports(code)).toBe(true);
+    }
     expect(provider.supports('xx')).toBe(false);
+  });
+
+  it.each([
+    ['ar', 'AR'],
+    ['he', 'HE'],
+    ['hi', 'HI'],
+    ['th', 'TH'],
+    ['vi', 'VI'],
+  ])('sends the DeepL target code for %s as %s', async (targetLang, expected) => {
+    const { fetchImpl, calls } = stubFetch(() =>
+      jsonResponse({ translations: [{ detected_source_language: 'EN', text: 'Olá' }] }),
+    );
+    const provider = createDeepLProvider({ apiKey: FREE_KEY, apiUrl: '', fetchImpl });
+
+    await provider.translate(
+      { text: 'Hello', sourceLang: 'en', targetLang },
+      new AbortController().signal,
+    );
+
+    const body = JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
+    expect(body.target_lang).toBe(expected);
+    expect(body.source_lang).toBe('EN');
   });
 
   it('posts one text, a mapped target and the mapped source', async () => {
@@ -130,14 +158,57 @@ describe('createDeepLProvider', () => {
     });
   });
 
-  it('omits source_lang when DeepL cannot accept that source', async () => {
+  it.each([
+    ['pt-BR', 'PT'],
+    ['pt-PT', 'PT'],
+    ['zh-CN', 'ZH'],
+    ['zh-TW', 'ZH'],
+  ])('sends base source_lang %s -> %s when the source has a region', async (sourceLang, expected) => {
     const { fetchImpl, calls } = stubFetch(() =>
-      jsonResponse({ translations: [{ detected_source_language: 'HI', text: 'Hallo' }] }),
+      jsonResponse({ translations: [{ detected_source_language: 'EN', text: 'Good morning' }] }),
     );
     const provider = createDeepLProvider({ apiKey: FREE_KEY, apiUrl: '', fetchImpl });
 
     await provider.translate(
-      { text: 'नमस्ते', sourceLang: 'hi', targetLang: 'de' },
+      { text: 'Hello', sourceLang, targetLang: 'ja' },
+      new AbortController().signal,
+    );
+
+    const body = JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
+    // DeepL returns HTTP 400 for regional source_lang values (for example "PT-BR").
+    expect(body.source_lang).toBe(expected);
+    expect(body.target_lang).toBe('JA');
+  });
+
+  it.each([
+    ['pt-BR', 'PT-BR'],
+    ['pt-PT', 'PT-PT'],
+    ['zh-CN', 'ZH-HANS'],
+    ['zh-TW', 'ZH-HANT'],
+  ])('sends the regional target code for %s as %s', async (targetLang, expected) => {
+    const { fetchImpl, calls } = stubFetch(() =>
+      jsonResponse({ translations: [{ detected_source_language: 'EN', text: 'Olá' }] }),
+    );
+    const provider = createDeepLProvider({ apiKey: FREE_KEY, apiUrl: '', fetchImpl });
+
+    await provider.translate(
+      { text: 'Hello', sourceLang: 'en', targetLang },
+      new AbortController().signal,
+    );
+
+    const body = JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
+    expect(body.target_lang).toBe(expected);
+    expect(body.source_lang).toBe('EN');
+  });
+
+  it('omits source_lang when the author language has no DeepL code', async () => {
+    const { fetchImpl, calls } = stubFetch(() =>
+      jsonResponse({ translations: [{ detected_source_language: 'EN', text: 'Hallo' }] }),
+    );
+    const provider = createDeepLProvider({ apiKey: FREE_KEY, apiUrl: '', fetchImpl });
+
+    await provider.translate(
+      { text: 'Hello', sourceLang: 'xx', targetLang: 'de' },
       new AbortController().signal,
     );
 
@@ -152,7 +223,7 @@ describe('createDeepLProvider', () => {
 
     const error = await errorOf(
       provider.translate(
-        { text: 'Hello', sourceLang: 'en', targetLang: 'hi' },
+        { text: 'Hello', sourceLang: 'en', targetLang: 'xx' },
         new AbortController().signal,
       ),
     );

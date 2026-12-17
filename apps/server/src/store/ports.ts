@@ -7,7 +7,7 @@
  * as `Date` and only `services/mappers.ts` converts them to ISO strings.
  */
 
-import type { MemberRole } from '@babelbridge/shared';
+import type { MemberRole, ProviderPreference, ReportReason } from '@babelbridge/shared';
 
 export type UserRecord = {
   readonly id: string;
@@ -15,6 +15,8 @@ export type UserRecord = {
   readonly language: string;
   readonly isGuest: boolean;
   readonly createdAt: Date;
+  /** Last activity; the retention job uses it for guests (docs/07 §5). */
+  readonly lastSeenAt: Date;
 };
 
 export type RoomRecord = {
@@ -24,6 +26,8 @@ export type RoomRecord = {
   readonly defaultLanguage: string;
   readonly ownerId: string;
   readonly createdAt: Date;
+  /** The owner's translator choice; `default` follows the server's PROVIDER (6.6). */
+  readonly provider: ProviderPreference;
 };
 
 export type MemberRecord = {
@@ -33,6 +37,18 @@ export type MemberRecord = {
   readonly role: MemberRole;
   /** Highest `seq` this member has seen; 0 until the first read (Phase 6.7). */
   readonly lastReadSeq: number;
+  /** The owner stopped this member from sending (Phase 6.5). */
+  readonly muted: boolean;
+};
+
+/** One member's flag on one message, with the context the owner needs (Phase 6.5). */
+export type ReportRecord = {
+  readonly messageId: string;
+  readonly messageText: string;
+  readonly reporterId: string;
+  readonly reporterName: string;
+  readonly reason: ReportReason;
+  readonly createdAt: Date;
 };
 
 export type MessageRecord = {
@@ -46,6 +62,29 @@ export type MessageRecord = {
   readonly createdAt: Date;
   /** Set when the author replaced the text (Phase 6.4); null means never edited. */
   readonly editedAt: Date | null;
+};
+
+/** One reader's flag that a translation is wrong, with what they read (Phase 6.6). */
+export type TranslationReportRecord = {
+  readonly messageId: string;
+  readonly messageText: string;
+  readonly targetLang: string;
+  readonly translatedText: string;
+  readonly reporterId: string;
+  readonly reporterName: string;
+  readonly createdAt: Date;
+};
+
+/** One replaced version of a message (Phase 6.4 gap); oldest first in a list. */
+export type MessageEditRecord = {
+  readonly text: string;
+  readonly editedAt: Date;
+};
+
+export type SessionRecord = {
+  readonly id: string;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
 };
 
 export type RoomForUser = {
@@ -136,6 +175,44 @@ export type Store = {
   /** Owner-only rotation; the old code stops resolving immediately (FR-10). */
   rotateRoomCode(roomId: string, code: string): Promise<RoomRecord>;
 
+  /* ── Room translator (Phase 6.6) ──────────────────────────────────────────── */
+
+  /** Null when the room is gone; the caller has already checked ownership. */
+  setRoomProvider(roomId: string, provider: ProviderPreference): Promise<RoomRecord | null>;
+
+  /* ── Room glossary (Phase 6.2) ──────────────────────────────────────────── */
+
+  /** True when the owner stopped this member from sending (FR-46). */
+  isMuted(roomId: string, userId: string): Promise<boolean>;
+  /** Sets the flag; null when the user is not a member, so a stranger learns nothing. */
+  setMuted(roomId: string, userId: string, muted: boolean): Promise<boolean | null>;
+
+  /** One flag per member per message: a second report is the same row (FR-45). */
+  saveReport(input: {
+    messageId: string;
+    reporterId: string;
+    reason: ReportReason;
+  }): Promise<void>;
+  /** Newest first, for the room owner (FR-45). */
+  listReports(roomId: string): Promise<ReportRecord[]>;
+
+  /**
+   * One flag per reader, language and message; a repeat flag is the same row (6.6).
+   * The translation itself stays as stored: a report is a signal, not a rewrite.
+   */
+  saveTranslationReport(input: {
+    messageId: string;
+    targetLang: string;
+    reporterId: string;
+  }): Promise<void>;
+  /** Every flagged translation in this room, newest first, for the owner (6.6). */
+  listTranslationReports(roomId: string): Promise<TranslationReportRecord[]>;
+
+  /** The room's own terms, in the owner's spelling, alphabetical (FR-44). */
+  listGlossaryTerms(roomId: string): Promise<string[]>;
+  /** Replaces the whole list and returns what is now stored. */
+  replaceGlossaryTerms(roomId: string, terms: readonly string[]): Promise<string[]>;
+
   /* ── Accounts (Phase 6.3, ADR-018) ───────────────────────────────────────── */
 
   /** The login lookup: handle → user plus the stored credential hashes. */
@@ -161,6 +238,10 @@ export type Store = {
   isSessionActive(sessionId: string): Promise<boolean>;
   /** Sign out everywhere (ADR-018). */
   revokeUserSessions(userId: string): Promise<void>;
+  /** The user's live sign-ins, newest first (Phase 6.3 follow-up). */
+  listSessions(userId: string): Promise<SessionRecord[]>;
+  /** Revokes one session of that user. False when it is not theirs, gone or revoked. */
+  revokeSession(userId: string, sessionId: string): Promise<boolean>;
 
   /**
    * Monotonic per member: a lower value never overwrites a higher one, so a stale tab
@@ -190,10 +271,27 @@ export type Store = {
     text: string;
     editedAt: Date;
   }): Promise<MessageRecord | null>;
+  /** Every replaced version of one message, oldest first (Phase 6.4 gap). */
+  listMessageEdits(messageId: string): Promise<MessageEditRecord[]>;
   findMessageByClientId(authorId: string, clientId: string): Promise<MessageRecord | null>;
   findMessageById(id: string): Promise<MessageRecord | null>;
   listMessages(roomId: string, query: MessageQuery): Promise<MessageRecord[]>;
   maxSeq(roomId: string): Promise<number>;
+
+  /* ── Retention (Phase 6.9, docs/07 §5) ───────────────────────────────────── */
+
+  /**
+   * Removes up to `limit` messages older than `cutoff`, newest-first is irrelevant.
+   * Returns how many went; the caller loops until it gets fewer than `limit`, so one
+   * run never holds a long transaction on `messages`.
+   */
+  deleteMessagesBefore(cutoff: Date, limit: number): Promise<number>;
+  /** Marks rooms with no messages, older than `olderThan`; returns how many changed. */
+  archiveRoomsWithoutMessages(olderThan: Date, archivedAt: Date): Promise<number>;
+  /** Deletes rooms archived before `cutoff`, with everything that cascades from them. */
+  deleteArchivedRoomsBefore(cutoff: Date): Promise<number>;
+  /** Deletes guest users last seen before `cutoff` who never wrote a message. */
+  deleteGuestsBefore(cutoff: Date): Promise<number>;
 
   /** First write wins: a translation is immutable once stored (docs/07 §10.4). */
   saveTranslation(input: TranslationRecord): Promise<void>;

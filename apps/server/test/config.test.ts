@@ -35,6 +35,8 @@ describe('loadConfig', () => {
     // NFR-02 / docs/03 §5.3: 2.5 s and 5 failures / 30 s unless overridden.
     expect(config.providerTimeoutMs).toBe(2_500);
     expect(config.breaker).toEqual({ failureThreshold: 5, openMs: 30_000 });
+    expect(config.trustProxy).toBe(0);
+    expect(config.webDist).toBeUndefined();
   });
 
   it('coerces numbers and booleans from strings', () => {
@@ -88,8 +90,9 @@ describe('loadConfig', () => {
     expect(config.provider).toBe('deepl');
   });
 
-  it('requires Google project and credentials when PROVIDER=google', () => {
-    messageFor({ ...baseEnv, PROVIDER: 'google' }, 'GOOGLE_PROJECT_ID');
+  it('accepts only PROVIDER=deepl or fake: google and selfhosted are gone', () => {
+    messageFor({ ...baseEnv, PROVIDER: 'google' }, 'PROVIDER');
+    messageFor({ ...baseEnv, PROVIDER: 'selfhosted' }, 'PROVIDER');
   });
 
   it('rejects a trailing slash on APP_ORIGIN', () => {
@@ -134,6 +137,23 @@ describe('loadConfig', () => {
 
   it('rejects a zero timeout', () => {
     messageFor({ ...baseEnv, PROVIDER_TIMEOUT_MS: '0' }, 'PROVIDER_TIMEOUT_MS');
+  });
+
+  it('takes proxy hops and the web bundle path from the environment', () => {
+    const config = loadConfig({
+      ...baseEnv,
+      TRUST_PROXY: '1',
+      WEB_DIST: '/app/web',
+    } as NodeJS.ProcessEnv);
+
+    expect(config.trustProxy).toBe(1);
+    expect(config.webDist).toBe('/app/web');
+  });
+
+  it('rejects an invalid TRUST_PROXY', () => {
+    messageFor({ ...baseEnv, TRUST_PROXY: '-1' }, 'TRUST_PROXY');
+    messageFor({ ...baseEnv, TRUST_PROXY: '11' }, 'TRUST_PROXY');
+    messageFor({ ...baseEnv, TRUST_PROXY: 'one' }, 'TRUST_PROXY');
   });
 
   describe('production datastore exposure (C-21)', () => {

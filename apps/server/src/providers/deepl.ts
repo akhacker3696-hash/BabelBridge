@@ -63,7 +63,7 @@ export function resolveDeepLApiUrl(apiKey: string, configuredUrl: string): strin
   return trimmed === FREE_HOST ? PAID_HOST : trimmed;
 }
 
-/** DeepL code for a canonical language, or undefined when DeepL cannot serve it. */
+/** DeepL code for a canonical language, or undefined when the table has no code for it. */
 function deepLCode(canonical: string): string | undefined {
   return getLanguage(canonical)?.deepl ?? undefined;
 }
@@ -74,7 +74,7 @@ for (const language of LANGUAGES) {
   const code = language.deepl;
   if (code === null) continue;
   const key = code.toUpperCase();
-  // First entry wins: `ZH` is shared by zh-CN and zh-TW, and Simplified is the safer label.
+  // First entry wins for a shared base code: DeepL reports `ZH`, which maps to zh-CN.
   if (!CANONICAL_BY_DEEPL.has(key)) CANONICAL_BY_DEEPL.set(key, language.code);
   const base = key.split('-')[0];
   if (base !== undefined && !CANONICAL_BY_DEEPL_BASE.has(base)) {
@@ -157,10 +157,12 @@ export function createDeepLProvider(options: DeepLProviderOptions) {
         // Unsupported before any I/O; `translateOne` usually gates this already.
         throw new AppError('TRANSLATION_FAILED', undefined, { targetLang: 'unsupported' });
       }
-      // Omitting source_lang auto-detects, which is what we want for a language DeepL
-      // cannot accept as a source (Hindi, Thai) or for an unknown author language.
-      const sourceLang =
-        input.sourceLang === null ? undefined : deepLCode(input.sourceLang);
+      // Omitting source_lang auto-detects for an unknown author language or a future
+      // language with no DeepL code.
+      // DeepL accepts a region only on target_lang: source_lang must be the base code
+      // (`PT`, not `PT-BR`; a region there is HTTP 400 "source_lang not supported").
+      const sourceCode = input.sourceLang === null ? undefined : deepLCode(input.sourceLang);
+      const sourceLang = sourceCode?.split('-')[0];
       const body = {
         text: [input.text],
         target_lang: targetLang,

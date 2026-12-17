@@ -66,7 +66,7 @@ http/routes, realtime/handlers   (transport: parse, auth, ack)
         ↓
 services                         (business rules, orchestration, no sockets, no req/res)
         ↓
-providers, store                 (I/O adapters: DeepL, Google, Prisma, Redis)
+providers, store                 (I/O adapters: DeepL, Prisma, Redis)
 ```
 
 - A socket handler may not contain business logic. It validates, calls a service, acks.

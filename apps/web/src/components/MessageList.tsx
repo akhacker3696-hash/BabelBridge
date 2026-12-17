@@ -8,9 +8,17 @@
  * so a message arriving mid-scroll cannot shift the page.
  */
 
-import { LANGUAGES, getLanguage, type TranslationDto } from '@babelbridge/shared';
+import {
+  LANGUAGES,
+  REPORT_REASONS,
+  getLanguage,
+  type MessageEditDto,
+  type ReportReason,
+  type TranslationDto,
+} from '@babelbridge/shared';
 import { useEffect, useRef, useState } from 'react';
-import { fill, useStrings } from '../i18n';
+import { fill, useStrings, useUiLanguage } from '../i18n';
+import { ApiError } from '../lib/api';
 import type { ChatMessage } from '../lib/chat-store';
 
 type Props = {
@@ -30,6 +38,15 @@ type Props = {
   readonly onDelete: (message: ChatMessage) => void;
   /** Author-only edit; resolves to an error message, or null on success (6.4). */
   readonly onEdit: (message: ChatMessage, text: string) => Promise<string | null>;
+  /** Every earlier version of one message, oldest first (FR-43). */
+  readonly onLoadEdits: (messageId: string) => Promise<MessageEditDto[]>;
+  /** Flags someone else's message; resolves to an error message, or null (FR-45). */
+  readonly onReport: (messageId: string, reason: ReportReason) => Promise<string | null>;
+  /** Says the translation being read is wrong; resolves to an error, or null (6.6). */
+  readonly onTranslationWrong: (
+    messageId: string,
+    targetLang: string,
+  ) => Promise<string | null>;
 };
 
 /** Sorted once per render pass is wasteful; the menu order is fixed for the session. */
@@ -61,6 +78,9 @@ export function MessageList({
   onTranslate,
   onDelete,
   onEdit,
+  onLoadEdits,
+  onReport,
+  onTranslationWrong,
 }: Props): JSX.Element {
   const strings = useStrings();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -167,6 +187,9 @@ export function MessageList({
               onTranslate={onTranslate}
               onDelete={onDelete}
               onEdit={onEdit}
+              onLoadEdits={onLoadEdits}
+              onReport={onReport}
+              onTranslationWrong={onTranslationWrong}
             />
           ))}
         </ol>
@@ -201,6 +224,9 @@ function MessageBubble({
   onTranslate,
   onDelete,
   onEdit,
+  onLoadEdits,
+  onReport,
+  onTranslationWrong,
 }: {
   message: ChatMessage;
   isOwn: boolean;
@@ -210,8 +236,15 @@ function MessageBubble({
   onTranslate: (messageId: string, targetLang: string) => void;
   onDelete: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage, text: string) => Promise<string | null>;
+  onLoadEdits: (messageId: string) => Promise<MessageEditDto[]>;
+  onReport: (messageId: string, reason: ReportReason) => Promise<string | null>;
+  onTranslationWrong: (messageId: string, targetLang: string) => Promise<string | null>;
 }): JSX.Element {
   const strings = useStrings();
+  const uiLanguage = useUiLanguage();
+  // The bubble carries `dir="auto"`, so CSS logical corners would follow the message
+  // text, not the interface. Pick the tail corner from the interface direction (6.11).
+  const isUiRtl = getLanguage(uiLanguage)?.dir === 'rtl';
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
   /** Edit-in-place replaces the text for everyone, so it needs its own small state (6.4). */
   const [isEditing, setIsEditing] = useState(false);
@@ -222,6 +255,19 @@ function MessageBubble({
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   /** One message can be read in another language without changing the room default. */
   const [viewLang, setViewLang] = useState<string | null>(null);
+  /** Earlier versions, fetched on the first click and kept for this bubble (FR-43). */
+  const [edits, setEdits] = useState<MessageEditDto[] | null>(null);
+  const [isShowingEdits, setIsShowingEdits] = useState(false);
+  const [isLoadingEdits, setIsLoadingEdits] = useState(false);
+  const [editsError, setEditsError] = useState<string | null>(null);
+  /** Two steps, like delete: pick a reason only after asking anyway (FR-45). */
+  const [isReporting, setIsReporting] = useState(false);
+  const [isReported, setIsReported] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  /** "This is wrong" on the translation this reader is looking at (6.6). */
+  const [isWrongReported, setIsWrongReported] = useState(false);
+  const [wrongError, setWrongError] = useState<string | null>(null);
+  const [isSendingWrong, setIsSendingWrong] = useState(false);
 
   const time = new Date(message.createdAt).toLocaleTimeString(undefined, {
     hour: '2-digit',
@@ -256,6 +302,51 @@ function MessageBubble({
     setIsEditing(false);
   };
 
+  const fileReport = async (reason: ReportReason): Promise<void> => {
+    if (message.id === null) return;
+    setReportError(null);
+    const error = await onReport(message.id, reason);
+    if (error !== null) {
+      setReportError(error);
+      return;
+    }
+    setIsReported(true);
+    setIsReporting(false);
+  };
+
+  const flagTranslation = async (): Promise<void> => {
+    if (message.id === null || isSendingWrong) return;
+    setIsSendingWrong(true);
+    setWrongError(null);
+    const error = await onTranslationWrong(message.id, activeLang);
+    setIsSendingWrong(false);
+    if (error !== null) {
+      setWrongError(error);
+      return;
+    }
+    setIsWrongReported(true);
+  };
+
+  /** First click loads and opens; later clicks only toggle, so history is read once. */
+  const toggleEdits = async (): Promise<void> => {
+    if (isShowingEdits) {
+      setIsShowingEdits(false);
+      return;
+    }
+    setIsShowingEdits(true);
+    if (edits !== null || isLoadingEdits || message.id === null) return;
+
+    setIsLoadingEdits(true);
+    setEditsError(null);
+    try {
+      setEdits(await onLoadEdits(message.id));
+    } catch (caught) {
+      setEditsError(caught instanceof ApiError ? caught.message : strings.messages.editsFailed);
+    } finally {
+      setIsLoadingEdits(false);
+    }
+  };
+
   const changeLanguage = (next: string): void => {
     const language = next === readerLanguage ? null : next;
     setViewLang(language);
@@ -278,9 +369,10 @@ function MessageBubble({
         dir="auto"
         className={[
           'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-sm shadow-sm',
+          isOwn === isUiRtl ? 'rounded-bl-md' : 'rounded-br-md',
           isOwn
-            ? 'rounded-br-md bg-indigo-600 text-white dark:bg-indigo-500'
-            : 'rounded-bl-md border border-neutral-200/80 bg-white text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100',
+            ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+            : 'border border-neutral-200/80 bg-white text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100',
           message.status === 'failed' ? 'ring-1 ring-red-400' : '',
         ].join(' ')}
       >
@@ -325,7 +417,16 @@ function MessageBubble({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-neutral-600 dark:text-neutral-400">
         <span>{time}</span>
 
-        {message.editedAt !== null && <span>{strings.messages.edited}</span>}
+        {message.editedAt !== null && (
+          <button
+            type="button"
+            onClick={() => void toggleEdits()}
+            aria-pressed={isShowingEdits}
+            className="rounded-full px-1.5 py-0.5 font-medium underline underline-offset-2 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          >
+            {strings.messages.edited}
+          </button>
+        )}
 
         {/* Seen state is a fact about the readers, so it is only shown for own messages. */}
         {isOwn && seenCount > 0 && (
@@ -350,6 +451,28 @@ function MessageBubble({
         )}
         {hasTranslation && isShowingOriginal && (
           <span>{fill(strings.messages.originalFrom, { language: sourceName })}</span>
+        )}
+        {/* The reader is the only one who can judge their own translation (6.6). */}
+        {hasTranslation && !isShowingOriginal && message.id !== null && (
+          isWrongReported ? (
+            <span className="text-neutral-600 dark:text-neutral-400">
+              {strings.settings.wrongSent}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void flagTranslation()}
+              disabled={isSendingWrong}
+              className="rounded-full px-1.5 py-0.5 font-medium underline underline-offset-2 hover:bg-amber-50 disabled:opacity-40 dark:hover:bg-amber-500/10"
+            >
+              {strings.settings.wrong}
+            </button>
+          )
+        )}
+        {wrongError !== null && (
+          <span role="alert" className="text-red-600 dark:text-red-400">
+            {wrongError}
+          </span>
         )}
         {hasFailed && (
           <span className="rounded-full bg-amber-50 px-1.5 py-0.5 font-medium text-amber-700 ring-1 ring-inset ring-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20">
@@ -422,6 +545,47 @@ function MessageBubble({
           )
         )}
 
+        {!isOwn && message.id !== null && (
+          isReported ? (
+            <span className="text-neutral-600 dark:text-neutral-400">
+              {strings.messages.reported}
+            </span>
+          ) : isReporting ? (
+            <>
+              {REPORT_REASONS.map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => void fileReport(reason)}
+                  className="font-medium underline underline-offset-2 hover:text-rose-700 dark:hover:text-rose-300"
+                >
+                  {strings.moderation.reasons[reason]}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setIsReporting(false)}
+                className="font-medium underline underline-offset-2 hover:text-neutral-800 dark:hover:text-neutral-200"
+              >
+                {strings.common.dismiss}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsReporting(true)}
+              className="font-medium underline underline-offset-2 hover:text-rose-700 dark:hover:text-rose-300"
+            >
+              {strings.messages.report}
+            </button>
+          )
+        )}
+        {reportError !== null && (
+          <span role="alert" className="text-red-600 dark:text-red-400">
+            {reportError}
+          </span>
+        )}
+
         {message.status === 'queued' && <span>{strings.messages.queued}</span>}
         {message.status === 'sending' && <span>{strings.messages.sending}</span>}
         {message.status === 'failed' && (
@@ -437,6 +601,40 @@ function MessageBubble({
           </>
         )}
       </div>
+
+      {/* What it said before (FR-43). Shown under the bubble so the current text stays whole. */}
+      {isShowingEdits && (
+        <div
+          dir="auto"
+          className="w-full max-w-[85%] rounded-xl border border-neutral-200 bg-neutral-50 p-2 text-[11px] text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900/60 dark:text-neutral-300"
+        >
+          <p className="font-medium">{strings.messages.editsTitle}</p>
+          {isLoadingEdits && <p className="mt-1">{strings.messages.editsLoading}</p>}
+          {editsError !== null && (
+            <p role="alert" className="mt-1 text-red-700 dark:text-red-400">
+              {editsError}
+            </p>
+          )}
+          {edits !== null && edits.length === 0 && !isLoadingEdits && (
+            <p className="mt-1">{strings.messages.editsNone}</p>
+          )}
+          {edits !== null && edits.length > 0 && (
+            <ol className="mt-1 space-y-1">
+              {edits.map((edit) => (
+                <li key={edit.editedAt} className="whitespace-pre-wrap break-words">
+                  <span className="text-neutral-500 dark:text-neutral-400">
+                    {new Date(edit.editedAt).toLocaleTimeString(undefined, {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>{' '}
+                  {edit.text}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
     </li>
   );
 }

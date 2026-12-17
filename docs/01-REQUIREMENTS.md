@@ -109,7 +109,7 @@ into Google Translate instead?".
 | FR-24 | Translate once per distinct target language in the fan-out set, not once per user | M | 6 members, 3 languages ⇒ ≤ 3 outbound provider calls for one message |
 | FR-25 | Identical `(provider, src, tgt, text)` served from Redis without a provider call | M | Second identical message ⇒ provider call count unchanged |
 | FR-26 | Source language is auto-detected; if `src === tgt`, the original is delivered with `translation.status = "same"` | M | Sender and reader both `en` ⇒ zero provider calls |
-| FR-27 | Provider timeout 2.5 s, one retry on 429/5xx with jitter, then fallback provider, then degraded delivery | M | Forced 500 ⇒ fallback used, `provider` field records which |
+| FR-27 | Provider timeout 2.5 s, one retry on 429/5xx with jitter, then degraded delivery (DeepL is the only real translator, 2026-12-16) | M | Forced 500 ⇒ original delivered with `translation.status = "failed"` and a background retry; `provider` records which answered |
 | FR-28 | A per-user monthly character budget and a global daily budget are enforced; at 100% delivery degrades to original + notice | M | Exhausting budget ⇒ `BUDGET_EXHAUSTED` notice once per user per hour, no provider calls |
 | FR-29 | Code blocks, URLs, @mentions and numbers are preserved, not translated where possible | S | `` `npm run dev` `` survives translation unchanged |
 | FR-30 | Supported language list is served by the server and rendered from one source of truth | M | Adding a language is a single-file change in `packages/shared` |
@@ -125,9 +125,16 @@ into Google Translate instead?".
 | FR-35 | The UI states plainly when it is offline, when it is retrying, and when a send failed permanently | M | Each state has distinct copy and a retry affordance where retry is possible |
 | FR-39 | An author can edit their own message; the new text replaces the old one for every member, and translations are produced again for the new text | M | Two clients: the author edits, the other client's bubble shows the new text and its translation changes; the old translation is not served; another member's edit attempt is refused; `seq` and order do not change |
 | FR-40 | A user who forgets the passphrase can get back into the account with a one-time recovery code, and chooses a new passphrase | M | Sign up: the code is shown once. Sign out, try the old passphrase (401), recover with the code and a new passphrase, then the old passphrase fails, the new one works, the old token is dead, and the same code fails a second time |
-| FR-41 | The interface is shown in the reader's language when a catalog exists (`en`, `pt-BR`, `ja`); every other language reads English, and the switch needs no reload | S | Join as `ja`, `pt-BR` and `de`: the first two see a translated interface, `de` sees English, and `<html lang>` matches |
+| FR-41 | The interface is shown in the reader's language: every language in `packages/shared/src/languages.ts` (30, from `en` and `pt-BR` to `zh-TW` and `vi`) has a full catalog, and the switch needs no reload | S | Join as `ja`, `pt-BR` and `de`: all three see a translated interface, and `<html lang>` and `dir` match (`ar` and `he` are right-to-left) |
 | FR-38 | An author can delete their own message; it disappears for every member in real time, and other messages keep their `seq` and order | M | Two clients: the author deletes, the other client's bubble goes within a second; a rejoin does not replay it; another member's delete attempt is refused; the next message still gets a higher `seq` |
 | FR-37 | A returning user signs in with a handle and passphrase and gets their rooms, history and read markers back; signing out revokes every session of that account | S | Sign up, leave, sign in fresh: the same room and its messages are there; the old token answers `SESSION_REVOKED` after sign-out; wrong passphrase and unknown handle both answer `AUTH_BAD_CREDENTIALS` |
+| FR-42 | A signed-in user can see every live sign-in of their account and end one device without ending the others | S | Two browsers sign in; the profile panel lists both and marks the current one; "Sign out" on the other kills that token (`SESSION_REVOKED`) while the caller stays signed in |
+| FR-43 | Every replaced version of an edited message is kept, and any member can read the history | M | Edit one message twice: the history lists the first two texts oldest first, the current text is not in it, a non-member is refused, and deleting the message removes the history |
+| FR-44 | A room keeps its own list of terms (names, product words) that no translation changes, and every member reads the same list | M | Set "Zephyr" as a term; a message with it arrives in other languages with the word unchanged; a member cannot edit the list, a stranger cannot read it |
+| FR-45 | Any member can flag a message, and the owner reads every flag with the message and the reason | M | Two members flag a message: the owner's list shows both once each; flagging twice keeps one row; a non-owner cannot read the list; a deleted message removes its flags |
+| FR-46 | The room owner can stop one member from sending, and that member can still read | M | An owner mutes one member: their send and edit get `MUTED`, their composer says they are muted, the member list shows the flag, and unmuting restores sending |
+| FR-47 | A room holds at most 50 members, and an existing member can always open it again | S | Fill a room to 50 from the API: the 51st joiner gets `ROOM_FULL`, and a member who is already inside rejoins with no error |
+| FR-48 | A long message shows its translation sentence by sentence, and the finished text is the same as a one-step translation | M | Send a 240+ character message to a Japanese reader: the translated text grows in order before the final event, the last event holds every sentence, and the stored history row is the whole message |
 | FR-36 | A member's read position is stored per room and reported to the others; a message shows "Seen by N" once N other members have read past its `seq`; the room list shows an unread count per room | S | Two browsers: the sender sees "Seen by 1" after the reader opens the room; a stale tab cannot move the marker back; a rejoin keeps it; `GET /api/me` reports 2 unread, then 0 after a read |
 
 ---
@@ -171,7 +178,7 @@ into Google Translate instead?".
 
 | # | Assumption | If wrong |
 |---|-----------|----------|
-| A1 | DeepL's free Developer allowance (1 M characters, one-time, never resets) covers the demo | Cache aggressively; cap fan-out; keep a second free provider (Google, or self-hosted LibreTranslate) as the overflow |
+| A1 | DeepL's free Developer allowance (1.1 M characters, one-time, never resets) covers the demo | Cache aggressively; cap fan-out; past the budget, degrade to the original (no second provider) |
 | A2 | Latency of provider from the deploy region ≤ 300 ms p95 | Move region, or accept FR-27 degraded path |
 | A3 | Judges/users accept guest identity (no accounts) | FR-04 becomes M and Phase 3 grows |
 | A4 | 2–10 people per room, ≤ 20 rooms concurrently | Re-tune rate limits and presence storage |
@@ -202,7 +209,7 @@ $5-class instance for the demo. No paid feature may be required to demonstrate F
 | Q1 | Guest-only, or magic-link accounts in this cycle? | Lead | FR-02, FR-04, P3 | Guest-only |
 | Q2 | Is per-message view-once language switching worth the UI space? | Design | FR-20 | Ship it behind the original-toggle menu |
 | Q3 | Do we need a public room directory? | Product | FR-05..FR-11 | No — join by code only |
-| Q4 | Which fallback provider if DeepL rate-limits us? | Backend | FR-27 | Google v3, already wired |
+| Q4 | Which fallback provider if DeepL rate-limits us? | Backend | FR-27 | Resolved 2026-12-16: no fallback provider — DeepL is the only translator |
 
 ---
 

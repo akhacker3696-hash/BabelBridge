@@ -4,6 +4,8 @@
     "lib": ["ES2022"],
     "types": ["node"],
     "noEmit": true,
+    // The client store test imports the web module by its real path (no build step).
+    "allowImportingTsExtensions": true,
     "declaration": false,
     "declarationMap": false
   },

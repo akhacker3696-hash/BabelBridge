@@ -40,6 +40,7 @@ import { attachRealtime, type RealtimeHandle } from '../src/realtime/server.js';
 import { createMessageService } from '../src/services/messages.js';
 import { createMessageTranslationService } from '../src/services/message-translation.js';
 import { createRoomService } from '../src/services/rooms.js';
+import { createGlossaryService } from '../src/services/glossary.js';
 import { createUserService } from '../src/services/users.js';
 import {
   createMemoryIdempotency,
@@ -355,6 +356,7 @@ describe('recovery over the socket', () => {
       tokens,
       users: createUserService({ store, tokens }),
       rooms,
+      glossary: createGlossaryService({ store }),
       messages,
       eviction,
       rateLimiter: generousLimiter(),

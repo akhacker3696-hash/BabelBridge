@@ -163,7 +163,7 @@ and sent to a translation provider"). Do not imply privacy we do not provide.
 
 ### ADR-010 — DeepL primary, Google v3 fallback, behind one interface
 
-**Status:** Accepted
+**Status:** Superseded in part by ADR-020 (2026-12-16): DeepL is the only translator; the Google fallback and the per-provider chain were removed.
 
 **Context.** One provider is a single point of failure; two providers double the integration work
 unless the seam is designed first.
@@ -174,7 +174,8 @@ unless the seam is designed first.
 **Consequences.**
 - (+) A revoked key or a 429 does not end the demo.
 - (−) Two code paths to test; language coverage differs per provider (`deepl: null` in the language
-  table), so the router must be language-aware, not just failure-aware.
+  table at the time; all 30 rows are mapped since 2026-12-16), so the router must be language-aware,
+  not just failure-aware.
 
 ---
 
@@ -480,6 +481,78 @@ address be collected later for reset?
 
 ---
 
+### ADR-019 — Self-hosted MT behind the LibreTranslate HTTP contract (Phase 6.8)
+
+**Status:** Superseded by ADR-020 (2026-12-16) · **Date:** 2026-12-15
+
+**Context.** ADR-009 accepts no end-to-end encryption because server-side translation needs
+plaintext, and every message currently leaves for DeepL. Phase 6.8 wants the translation model on
+our own machine so the text can stay in our infrastructure and the bill stops growing per character.
+No model server runs on this machine, and an SDK or a model runtime would be a new dependency
+(AGENTS.md rule 1).
+
+**Decision.** Add `PROVIDER=selfhosted` and one adapter, `apps/server/src/providers/self-hosted.ts`,
+that speaks the **LibreTranslate HTTP contract** with `fetch` only:
+
+- `POST {SELF_HOSTED_MT_URL}/translate` with `{ q, source, target, format: "text", api_key? }`,
+  answered by `{ translatedText, detectedLanguage?: { language } }`.
+- `GET {SELF_HOSTED_MT_URL}/languages`, answered by `[{ code, name }]`, used by `/healthz`.
+- `SELF_HOSTED_MT_URL` is required when `PROVIDER=selfhosted`; `SELF_HOSTED_MT_API_KEY` is optional
+  and travels in the JSON body, never in a URL or a log line.
+- The adapter is wrapped in the existing breaker (ADR-010), and vendor failures map to our codes as
+  in `deepl.ts`.
+- Language codes are reduced to their base form (`pt-BR` → `pt`, `zh-CN` → `zh`), because
+  LibreTranslate-style servers use short codes. `supports()` accepts every language in the shared
+  table: the model, not a vendor table, decides what it can serve.
+
+DeepL stays the default. `selfhosted` is a server-level choice only; it is not offered as a per-room
+preference (6.6) yet.
+
+**Consequences.**
+- (+) No new dependency, no vendor account and no per-character bill; the text can stay in-house.
+- (+) Testable without a model: `fetch` is injected, so the wire contract and every error path are
+  covered by unit tests.
+- (−) The model server itself is **outside this repo** and is not provided here. Until one runs,
+  `PROVIDER=selfhosted` reports `PROVIDER_UNAVAILABLE` on every call.
+- (−) There is no per-language capability check, so a language the model lacks fails at the server
+  and degrades like any provider error (FR-19).
+- (−) Base-code mapping loses the region: `zh-CN` and `zh-TW` both become `zh`.
+- (−) Not verified against a live server on this machine; only the HTTP contract is tested.
+
+**Alternatives rejected.** A vendor SDK (a new dependency for one POST), a bespoke Marian/FastAPI
+JSON shape (more code, no benefit over the common contract), the Argos package (dependency plus a
+model download), an OpenAI-compatible endpoint (a different contract; it can become a second adapter
+later without changing this one).
+
+---
+
+### ADR-020 — DeepL is the only translator (2026-12-16)
+
+**Status:** Accepted · **Date:** 2026-12-16 · Supersedes ADR-019 and the Google fallback part of ADR-010.
+
+**Context.** The owner chose "keep DeepL only translator". The Google fallback was never implemented
+and needed a Cloud key with billing; the self-hosted adapter (ADR-019) had no model server and no
+real translation behind it. The room translator picker offered only "Server default" and "DeepL" on a
+DeepL deployment, which is a choice without a difference.
+
+**Decision.** DeepL is the only real translator. `PROVIDER` accepts `deepl` or `fake`; `fake` stays
+for tests and offline work. The self-hosted adapter and its test, the Google config fields and
+pending-provider branch, the Google code column in `packages/shared/src/languages.ts` and the
+`google` value of `PROVIDER_PREFERENCES` are removed. The web **Translation** panel loses the
+translator dropdown and keeps the wrong-translation reports. The room settings API
+(`GET|PUT /api/rooms/:id/settings`) stays, limited to `default` and `deepl`.
+
+**Consequences.**
+- (+) One provider to configure, test and monitor; no dead option in the UI; no env vars for vendors
+  that cannot be reached.
+- (−) No automatic failover when DeepL is down, rate-limited or out of quota: messages arrive with
+  the original and `translation.status = "failed"`, and the background retry still runs.
+- (−) All 30 languages in the table have a DeepL code (verified 2026-12-16 against the live API,
+  including Arabic, Hebrew, Hindi, Thai and Vietnamese). A future `deepl: null` or unknown code has no
+  fallback: the original is shown and the translation is reported as unavailable.
+
+---
+
 ## Part B — Risk register
 
 Scoring: probability × impact, both L/M/H. Owners are roles, not names, so the register survives
@@ -493,8 +566,8 @@ people leaving.
 | R-04 | Duplicate messages on reconnect | M | H | **H** | `clientId` idempotency (Redis + unique constraint), client dedupe | Backend | Any duplicate in QA |
 | R-05 | Message ordering breaks across two nodes | L | H | M | Redis `INCR` + `unique(roomId, seq)` + 2-node test | Backend | P3 exit test |
 | R-06 | Redis loss duplicates `seq` | L | H | M | `ensureSeq()` reseed on missing key | Backend | Redis restart |
-| R-07 | Free-tier quota exhausted mid-demo | M | H | **H** | Cache, fan-out cap, budget, warm cache before demo, backup provider | Backend | Usage > 70 % |
-| R-08 | Provider account approval delayed | M | H | **H** | Apply at P0; build against the fake provider; Google as a second path | Lead | No key by P1 |
+| R-07 | Free-tier quota exhausted mid-demo | M | H | **H** | Cache, fan-out cap, budget, warm cache before demo, degraded delivery (no second provider, ADR-020) | Backend | Usage > 70 % |
+| R-08 | Provider account approval delayed | M | H | **H** | Apply at P0; build against the fake provider; DeepL only since ADR-020 | Lead | No key by P1 |
 | R-09 | Scope creep eats the security phase | **H** | H | **H** | Phase gates, "cut list" per phase, P4 > P5 rule | Lead | Any P4 task starting late |
 | R-10 | Team member unavailable | M | M | M | Docs are the interface; one phase per person; no single-owner knowledge | Lead | Any absence |
 | R-11 | XSS via message rendering | L | H | M | Text-only rendering, no `dangerouslySetInnerHTML`, CSP | Frontend | Any HTML path added |
@@ -503,7 +576,7 @@ people leaving.
 | R-14 | Demo environment differs from local | M | M | M | Deploy at P4, not at P5; checklist; same env schema | DevOps | First deploy |
 | R-15 | Judge's network is hostile | M | M | M | Offline queue, honest states, pre-warmed demo room, local fallback demo | Lead | Rehearsal |
 | R-16 | Dependency vulnerability | L | M | L | Audit per phase, locked deps, no postinstall binaries. Audit run 2026-12-09: 19 advisories, 2 reachable at runtime (`ws`, `zod`) — ADR-017 | Backend | Audit output |
-| R-17 | Language coverage gap (e.g. DeepL lacks a language) | M | M | M | `deepl: null` in the table, router falls back, honest error | Backend | User reports bad output |
+| R-17 | Language coverage gap (e.g. DeepL lacks a language) | M | M | M | `deepl: null` gates a language; all 30 table languages are mapped (2026-12-16); an unmapped code fails as `TRANSLATION_FAILED` with the original shown | Backend | DeepL drops a language or user reports bad output |
 | R-18 | Translation quality is poor for code/jargon | H | M | M | Skip translation for fenced code (FR-29), glossary in Phase 6 | Product | Demo feedback |
 | R-19 | Accessibility regressions from a chat that moves | M | M | M | `aria-live="polite"`, focus never stolen, keyboard path tested | Frontend | P5 a11y pass |
 | R-20 | Docs drift from code | **H** | M | **H** | Contract changes in the same PR; status board updated; P5.9 doc pass | Lead | Any PR touching an event |
@@ -525,10 +598,10 @@ people leaving.
 | L-01 | No E2E encryption | Not suitable for confidential content (ADR-009) |
 | L-02 | Guest-only identity | No cross-device continuity, farmable budgets (ADR-005) |
 | L-03 | No edit/delete | Typos are permanent for the retention window |
-| L-04 | English-only UI chrome | The *content* is multilingual; the buttons are not (NFR-08 is a catalog, not translations) |
+| L-04 | UI chrome in 30 of 30 languages, none reviewed | Every language has a hand-written catalog, and no native speaker has reviewed any of them (NFR-08 is a catalog, not translations). The `ar` and `he` right-to-left layouts were checked in a browser across the header, room menu, profile panel and message bubbles (2026-12-15) |
 | L-05 | 30-day retention | History disappears; no export |
 | L-06 | No moderation tools | Public rooms rely on join-code secrecy |
 | L-07 | No offline-first sync for the web app | Refresh requires connectivity |
-| L-08 | Translation quality is provider-dependent | No glossary, no per-domain tuning in this cycle |
+| L-08 | Translation quality is provider-dependent | The room glossary and per-room provider choice are the only tuning knobs; no model fine-tuning |
 | L-09 | Presence and typing are per process (ADR-015) | With more than one node, members on another node appear offline until the Redis-backed port lands |
 | L-10 | Room switching is UI-only state, not a route | A reload returns to the join screen (ADR-005 keeps the token in memory only), so reopening a room means picking it from the list after rejoining |

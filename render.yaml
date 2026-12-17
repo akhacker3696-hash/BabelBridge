@@ -1,0 +1,54 @@
+# Render Blueprint — one free Docker web service for BabelBridge (docs/09-DEVOPS.md §4.5).
+# Postgres is Neon and Redis is Upstash (external free services, no 30-day expiry);
+# their connection strings and the DeepL key are secret values entered at Blueprint
+# creation, never stored here.
+services:
+  - type: web
+    name: babelbridge-chat
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infra/Dockerfile
+    dockerContext: .
+    # Render's preDeployCommand is paid-only. On one free instance it is safe to apply
+    # migrations before start; on a paid plan move this to preDeployCommand.
+    dockerCommand: /bin/bash -c "node node_modules/prisma/build/index.js migrate deploy --schema prisma/schema.prisma && node dist/index.js"
+    healthCheckPath: /readyz
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_ORIGIN
+        value: https://babelbridge-chat.onrender.com
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "3001"
+      - key: WEB_DIST
+        value: /app/web
+      - key: TRUST_PROXY
+        value: "1"
+      - key: STORE
+        value: postgres
+      - key: LOG_LEVEL
+        value: info
+      - key: ENABLE_RETENTION_JOB
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: PROVIDER
+        value: deepl
+      - key: DEEPL_API_KEY
+        sync: false
+      - key: DEEPL_API_URL
+        value: https://api-free.deepl.com
+      - key: BUDGET_GUEST_MONTHLY_CHARS
+        value: "20000"
+      - key: BUDGET_USER_MONTHLY_CHARS
+        value: "50000"
+      - key: BUDGET_GLOBAL_DAILY_CHARS
+        value: "100000"

@@ -12,13 +12,18 @@ import { createMemoryUsageCounter, createRedisUsageCounter } from './budget/coun
 import { createBudgetService } from './budget/service.js';
 import { createApp } from './http/app.js';
 import { createLogger, fatal } from './logger.js';
-import { createProvider } from './providers/index.js';
+import { createProviderRegistry } from './providers/index.js';
 import { createRoomEvictionHub } from './realtime/eviction.js';
 import { attachRealtime } from './realtime/server.js';
 import { createRateLimiter } from './security/rate-limit.js';
 import { createAccountService } from './services/accounts.js';
 import { createMessageService } from './services/messages.js';
+import { createGlossaryService } from './services/glossary.js';
 import { createRoomService } from './services/rooms.js';
+import { createRoomSettingsService } from './services/room-settings.js';
+import { createTranslationFeedbackService } from './services/translation-feedback.js';
+import { createRetentionService } from './services/retention.js';
+import { startRetentionJob, type RetentionJob } from './jobs/retention-job.js';
 import { createUserService } from './services/users.js';
 import { createDatabaseHandle } from './store/db.js';
 import { createMessageTranslationService } from './services/message-translation.js';
@@ -63,7 +68,9 @@ async function main(): Promise<void> {
 
   const database = createDatabaseHandle(config.databaseUrl, logger);
   const redis = createRedisHandle(config.redisUrl, logger);
-  const provider = createProvider(config, logger);
+  // Every translator this deployment can reach, for the per-room choice (Phase 6.6).
+  const providers = createProviderRegistry(config, logger);
+  const provider = providers.defaultProvider;
 
   // Postgres + Redis in any real deployment. `memory` exists so the skeleton runs
   // without Docker; config refuses it outside local development and /healthz says so.
@@ -91,6 +98,9 @@ async function main(): Promise<void> {
   const users = createUserService({ store, tokens });
   const accounts = createAccountService({ store, tokens, logger });
   const rooms = createRoomService({ store });
+  const glossary = createGlossaryService({ store });
+  const roomSettings = createRoomSettingsService({ store, available: providers.available });
+  const translationFeedback = createTranslationFeedbackService({ store });
   const messages = createMessageService({ store, sequence, idempotency, logger });
   const translation = createTranslationService({
     provider,
@@ -100,12 +110,36 @@ async function main(): Promise<void> {
     logger,
     maxFanoutLangs: config.limits.maxFanoutLangs,
     timeoutMs: config.providerTimeoutMs,
+    providers,
   });
   const messageTranslation = createMessageTranslationService({
     store,
     translation,
     messages,
   });
+
+  // Retention and archival (Phase 6.9). One timer in one instance; a pass is idempotent,
+  // so a crash midway costs a retry, never a half-deleted room.
+  let retentionJob: RetentionJob | null = null;
+  if (config.enableRetentionJob) {
+    retentionJob = startRetentionJob({
+      service: createRetentionService({
+        store,
+        logger,
+        messageRetentionDays: config.limits.messageRetentionDays,
+      }),
+      logger,
+    });
+    logger.info('retention.enabled', {
+      messageRetentionDays: config.limits.messageRetentionDays,
+      store: config.storeMode,
+    });
+    if (isEphemeral) {
+      logger.warn('retention.ephemeral_store', {
+        detail: 'STORE=memory forgets everything on restart; the job still prunes the live process.',
+      });
+    }
+  }
 
   logger.info('boot.config', {
     appEnv: config.appEnv,
@@ -159,6 +193,9 @@ async function main(): Promise<void> {
     accounts,
     rooms,
     messages,
+    glossary,
+    roomSettings,
+    translationFeedback,
     eviction,
     rateLimiter,
   });
@@ -216,7 +253,12 @@ async function main(): Promise<void> {
         server.close(() => resolve());
       }),
     closeRealtime: () => realtime.close(),
-    releaseDependencies: () => [redis.close(), store.close()],
+    // Stop the maintenance timer before the store it reads from is closed.
+    releaseDependencies: () => [
+      retentionJob?.stop() ?? Promise.resolve(),
+      redis.close(),
+      store.close(),
+    ],
     exit: (code) => process.exit(code),
   });
 

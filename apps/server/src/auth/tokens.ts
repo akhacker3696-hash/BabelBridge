@@ -110,6 +110,8 @@ export function createTokenService(secret: string, sessions?: SessionCheck): Tok
         displayName: claims.data.name,
         language: claims.data.lang,
         isGuest: claims.data.isGuest,
+        // Only present for an account token; a guest has no session row.
+        ...(claims.data.sid === undefined ? {} : { sessionId: claims.data.sid }),
       };
     },
   };

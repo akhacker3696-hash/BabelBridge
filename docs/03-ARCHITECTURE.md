@@ -32,14 +32,12 @@ graph TB
     R[Reader browser]
     M[Moderator browser]
     APP[BabelBridge<br/>Node 20 + Socket.IO]
-    DL[DeepL API<br/>primary]
-    GG[Google Translation v3<br/>fallback]
+    DL[DeepL API<br/>the only translator]
 
     S -->|HTTPS + WSS| APP
     R -->|HTTPS + WSS| APP
     M -->|HTTPS + WSS| APP
     APP -->|server-side only| DL
-    APP -.->|failover| GG
 ```
 
 No provider credential or provider endpoint ever reaches a browser. The browser knows *language
@@ -61,7 +59,7 @@ graph LR
         HTTP[Express<br/>REST + health]
         IO[Socket.IO<br/>/chat]
         SVC[Services<br/>message · room · presence<br/>translation · budget]
-        PROV[Provider chain<br/>DeepL → Google]
+        PROV[Provider<br/>DeepL]
         HTTP --> SVC
         IO --> SVC
         SVC --> PROV
@@ -76,7 +74,6 @@ graph LR
     SVC --> RD
     IO --> RD
     PROV --> DL[DeepL]
-    PROV --> GG[Google v3]
 ```
 
 ### 3.1 Responsibilities
@@ -87,7 +84,7 @@ graph LR
 | **HTTP (Express)** | Auth, room CRUD, history pagination, health/metrics | Duplicate business rules the socket path also needs |
 | **Socket.IO** | Connection lifecycle, auth middleware, validation, acks, room fan-out | Do provider I/O inline on the send path |
 | **Services** | Business rules, ordering, idempotency, fan-out, budgets | Import `socket.io` or Express types |
-| **Provider chain** | HTTP to DeepL/Google, normalization, timeouts, breaker, fallback | Leak provider error bodies upward |
+| **Provider** | HTTP to DeepL, normalization, timeouts, breaker | Leak provider error bodies upward |
 | **PostgreSQL** | Durable truth: users, rooms, memberships, originals | Store a translation as canonical content |
 | **Redis** | Ephemeral: pub/sub, presence, cache, limits, budgets, `seq` | Be the only store for anything a user would miss |
 
@@ -179,11 +176,8 @@ graph TB
     I -->|ok| J[status: translated]
     I -->|timeout / 429 / 5xx| K{retry once}
     K -->|ok| J
-    K -->|fail| L{Google v3}
-    L -->|ok| J2[status: fallback]
-    L -->|fail| M[status: failed<br/>deliver original + retry job]
+    K -->|fail| M[status: failed<br/>deliver original + retry job]
     J --> N[cache + budget increment]
-    J2 --> N
 ```
 
 ### 5.1 Internal contract
@@ -198,12 +192,12 @@ export type TranslateInput = {
 export type TranslateOutput = {
   text: string;
   detectedSourceLang: string;
-  provider: 'deepl' | 'google';
+  provider: 'deepl' | 'fake';
   billedChars: number;
 };
 
 export interface TranslationProvider {
-  readonly name: 'deepl' | 'google';
+  readonly name: 'deepl' | 'fake';
   supports(lang: string): boolean;
   translate(input: TranslateInput, signal: AbortSignal): Promise<TranslateOutput>;
   healthCheck(): Promise<{ ok: boolean; detail?: string }>;
@@ -225,7 +219,9 @@ needs the network ([02-RULES §11](./02-RULES.md)).
 - Response: `{ "translations": [{ "detected_source_language": "PT", "text": "..." }] }`.
 - Limits: request body ≤ 128 KiB, header ≤ 16 KiB. Multiple `text` entries are translated
   **independently** (no shared context) — never split one sentence across entries.
-- Codes are ISO 639, case-insensitive, some regional (`EN-US`, `PT-BR`).
+- Codes are ISO 639 and case-insensitive. Regional variants (`PT-BR`, `PT-PT`,
+  `ZH-HANS`, `ZH-HANT`) are valid only on `target_lang`; `source_lang` takes a base code (`PT`,
+  `ZH`), and DeepL answers HTTP 400 otherwise. The adapter strips the region from the source code.
 - `GET /v2/usage` returns `character_count` / `character_limit`; surface it on `/healthz`.
 - The free **Developer** plan is **1 000 000 characters, one-time, and never resets**; the legacy
   API Free plan (500 000/month) is closed to new accounts, so do not plan on a monthly refill. One
@@ -234,17 +230,14 @@ needs the network ([02-RULES §11](./02-RULES.md)).
   three times its length. This is why `MAX_FANOUT_LANGS` is a cost control, not a style choice.
 - `context` and glossaries change billing semantics — Phase 6 only.
 
-**Google Cloud Translation v3 (fallback)**
+**No other provider (2026-12-16, ADR-020)**
 
-- `POST https://translation.googleapis.com/v3/projects/{projectId}:translateText`
-- Auth: OAuth 2.0 bearer from a service account. Cache the token until ~5 min before expiry; never
-  fetch per request.
-- Body: `{ "contents": ["..."], "targetLanguageCode": "ja", "sourceLanguageCode": "pt", "mimeType": "text/plain" }`
-- Response: `{ "translations": [{ "translatedText": "...", "detectedLanguageCode": "pt" }] }`
-- Codes are **lowercase** ISO-639-1 — the adapter normalizes at the boundary; the rest of the app sees
-  only the canonical form from `packages/shared`.
-- Enabled only when credentials are present; otherwise `supports()` is false and the chain is
-  DeepL-only.
+DeepL is the only real translator. The Google Cloud Translation fallback (never implemented) and
+the self-hosted LibreTranslate adapter (ADR-019) were removed. `PROVIDER=fake` stays for tests and
+local work without a key. Every language in the table has a DeepL code (2026-12-16; this includes
+Arabic, Hebrew, Hindi, Thai and Vietnamese). A future `deepl: null` row or unknown code fails that
+language honestly: the original is shown with `TRANSLATION_FAILED` / `PROVIDER_UNAVAILABLE`, never a
+wrong-language guess.
 
 ### 5.3 Timeouts, retries, breaker
 
@@ -426,7 +419,7 @@ Full model in [05-SECURITY](./05-SECURITY.md). Shape:
 
 | Seam | Already in place | Extension |
 |------|------------------|-----------|
-| Provider | `TranslationProvider` + chain | Third provider, per-room preference |
+| Provider | `TranslationProvider` + chain, and a registry of reachable adapters | ✅ per-room preference (6.6): `rooms.provider`, resolved once per message |
 | Cache | `tr:v1:` namespace | Bump to `v2` on model change; add glossary hash to the key |
 | Delivery | `message:translated` | Streaming partial translations |
 | Storage | `messages.metadata jsonb` | Sentiment, moderation flags, receipts |
