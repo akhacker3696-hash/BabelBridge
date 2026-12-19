@@ -10,9 +10,11 @@ services:
     region: singapore
     dockerfilePath: ./infra/Dockerfile
     dockerContext: .
-    # Render's preDeployCommand is paid-only. On one free instance it is safe to apply
-    # migrations before start; on a paid plan move this to preDeployCommand.
-    dockerCommand: /bin/bash -c "node node_modules/prisma/build/index.js migrate deploy --schema prisma/schema.prisma && node dist/index.js"
+    # Render's preDeployCommand is paid-only and dockerCommand is not run through a
+    # shell, so migrations + start live in /app/start.sh (infra/start.sh). On one
+    # free instance it is safe to apply migrations before start; on a paid plan
+    # move the migration command to preDeployCommand and leave dockerCommand unset.
+    dockerCommand: /app/start.sh
     healthCheckPath: /readyz
     autoDeploy: true
     envVars:

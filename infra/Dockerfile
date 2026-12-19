@@ -45,6 +45,8 @@ COPY --from=build --chown=node:node /app/apps/server/dist /app/apps/server/dist
 COPY --from=build --chown=node:node /app/apps/server/prisma /app/apps/server/prisma
 COPY --from=build --chown=node:node /app/apps/web/dist /app/web
 COPY --from=build --chown=node:node /app/packages/shared /app/packages/shared
+COPY --chown=node:node infra/start.sh /app/start.sh
+RUN chmod +x /app/start.sh
 
 USER node
 WORKDIR /app/apps/server
