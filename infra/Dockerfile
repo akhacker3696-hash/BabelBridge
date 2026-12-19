@@ -20,10 +20,11 @@ COPY packages/shared/package.json packages/shared/
 RUN bun install --frozen-lockfile
 
 COPY . .
-RUN npm run shared:build \
- && (cd apps/server && bun x prisma generate) \
- && npm --prefix apps/server run build \
- && npm --prefix apps/web run build
+# The oven/bun image has bun but no npm, so build with bun directly and do not
+# call the root scripts (they invoke npm --prefix).
+RUN (cd packages/shared && bun run build) \
+ && (cd apps/server && bun x prisma generate && bun run build) \
+ && (cd apps/web && bun run build)
 
 FROM node:20-bookworm-slim AS runtime
 WORKDIR /app
