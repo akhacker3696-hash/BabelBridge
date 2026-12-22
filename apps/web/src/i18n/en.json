@@ -10,7 +10,10 @@
     "yourLanguage": "your language",
     "uiLanguage": "Interface language",
     "uiLanguageAuto": "Match my language",
-    "someone": "Someone"
+    "someone": "Someone",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark"
   },
   "join": {
     "yourName": "Your name",
@@ -28,7 +31,8 @@
     "joining": "Joining…",
     "languageNotice": "You will read and write in {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Cannot reach the server. Check that it is running, then try again."
+    "unreachable": "Cannot reach the server. Check that it is running, then try again.",
+    "guest": "Continue as guest"
   },
   "account": {
     "label": "Account",
@@ -42,9 +46,6 @@
     "busy": "One moment…",
     "note": "With an account your rooms and read state come back on any device. You chat in {language}.",
     "signOut": "Sign out",
-    "keep": "Keep this room",
-    "keepNote": "Your room, its messages and your read state stay. There is no reset yet, so keep the passphrase safe.",
-    "keepBusy": "Saving…",
     "recoveryTitle": "Recovery code",
     "recoveryNote": "Save this code now. It is the way back in if you forget the passphrase. It is shown once and never again.",
     "recoveryCopy": "Copy",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Not connected",
     "leave": "Leave",
-    "more": "More options"
+    "more": "More options",
+    "invite": "Invite"
   },
   "banner": {
     "connecting": "Connecting…",
@@ -135,7 +137,6 @@
     "you": "{name} (you)"
   },
   "moderation": {
-    "open": "Moderation",
     "title": "Moderation",
     "members": "Who can speak",
     "muted": "muted",
@@ -175,25 +176,15 @@
     "unread": "{count} new",
     "unreadLabel": "{count} unread messages",
     "owner": "owner",
-    "member": "member"
+    "member": "member",
+    "newChat": "New chat"
   },
-  "glossary": {
-    "open": "Glossary",
-    "title": "Room glossary",
-    "readOnly": "The room owner keeps this list; every member can read it.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Loading…",
-    "loadFailed": "Could not load the glossary.",
-    "save": "Save",
-    "empty": "No terms yet.",
-    "openTitle": "The room's own words, kept out of translation",
-    "hint": "These words are never translated. One term per line, up to 50.",
-    "saving": "Saving…",
-    "saved": "Saved.",
-    "saveFailed": "Could not save the glossary."
+  "information": {
+    "open": "Information",
+    "title": "Information",
+    "loadFailed": "Could not load the information."
   },
   "settings": {
-    "open": "Translation",
     "title": "Translation",
     "loadFailed": "Could not load the translation settings.",
     "feedback": "Reports of wrong translations",

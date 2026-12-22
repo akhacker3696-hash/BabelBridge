@@ -10,7 +10,10 @@
     "yourLanguage": "a saját nyelved",
     "uiLanguage": "A felület nyelve",
     "uiLanguageAuto": "Kövesse a nyelvem",
-    "someone": "Valaki"
+    "someone": "Valaki",
+    "theme": "Téma",
+    "themeLight": "Világos",
+    "themeDark": "Sötét"
   },
   "join": {
     "yourName": "A neved",
@@ -28,7 +31,8 @@
     "joining": "Csatlakozás…",
     "languageNotice": "{language} nyelven fogsz olvasni és írni.",
     "languageSuffix": " — {name}",
-    "unreachable": "A szerver nem érhető el. Nézd meg, hogy fut-e, majd próbáld újra."
+    "unreachable": "A szerver nem érhető el. Nézd meg, hogy fut-e, majd próbáld újra.",
+    "guest": "Folytatás vendégként"
   },
   "account": {
     "label": "Fiók",
@@ -42,9 +46,6 @@
     "busy": "Egy pillanat…",
     "note": "Fiókkal a szobáid és az olvasási állapotod bármelyik eszközön visszatér. {language} nyelven csevegsz.",
     "signOut": "Kijelentkezés",
-    "keep": "Szoba megtartása",
-    "keepNote": "A szoba, az üzenetei és az olvasási állapotod megmarad. Nincs visszaállítás, ezért tartsd biztonságban a jelmondatot.",
-    "keepBusy": "Mentés…",
     "recoveryTitle": "Helyreállítási kód",
     "recoveryNote": "Mentsd el ezt a kódot most. Ez a visszaút, ha elfelejted a jelmondatot. Egyszer látszik, és soha többé.",
     "recoveryCopy": "Másolás",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Nincs kapcsolat",
     "leave": "Kilépés",
-    "more": "További lehetőségek"
+    "more": "További lehetőségek",
+    "invite": "Meghívás"
   },
   "banner": {
     "connecting": "Csatlakozás…",
@@ -135,7 +137,6 @@
     "you": "{name} (te)"
   },
   "moderation": {
-    "open": "Moderálás",
     "title": "Moderálás",
     "members": "Ki beszélhet",
     "muted": "némítva",
@@ -175,25 +176,15 @@
     "unread": "{count} új",
     "unreadLabel": "{count} olvasatlan üzenet",
     "owner": "tulajdonos",
-    "member": "tag"
+    "member": "tag",
+    "newChat": "Új csevegés"
   },
-  "glossary": {
-    "open": "Szójegyzék",
-    "title": "A szoba szójegyzéke",
-    "readOnly": "Csak a szoba tulajdonosa módosítja a listát; minden tag olvashatja.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Betöltés…",
-    "loadFailed": "Nem sikerült betölteni a szójegyzéket.",
-    "save": "Mentés",
-    "empty": "Még nincs kifejezés.",
-    "openTitle": "A szoba saját szavai, a fordításon kívül",
-    "hint": "Ezeket a szavakat soha nem fordítjuk. Egy kifejezés soronként, legfeljebb 50.",
-    "saving": "Mentés…",
-    "saved": "Mentve.",
-    "saveFailed": "Nem sikerült menteni a szójegyzéket."
+  "information": {
+    "open": "Információk",
+    "title": "Információk",
+    "loadFailed": "Az információk betöltése nem sikerült."
   },
   "settings": {
-    "open": "Fordítás",
     "title": "Fordítás",
     "loadFailed": "Nem sikerült betölteni a fordítási beállításokat.",
     "feedback": "Hibásnak jelölt fordítások",

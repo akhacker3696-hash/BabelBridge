@@ -5,7 +5,7 @@
  * The fake provider answers `[target] text`, so "translated" is unambiguous.
  *
  * The reload assertion is deliberate: the session lives in memory only (ADR-005, L-10), so a
- * reload returns to the join screen and rejoining must replay the room's history. Claiming a
+ * reload returns to the entry screen and rejoining must replay the room's history. Claiming a
  * persisted session here would be the easiest thing to get wrong.
  */
 
@@ -13,20 +13,26 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const ROOM_NAME = 'Golden path';
 
-async function openJoinScreen(page: Page): Promise<void> {
+async function enterAsGuest(page: Page, name: string, language: string): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'SignBridge' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('You read and write in').selectOption(language);
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
+  await expect(page.locator('aside')).toBeVisible();
 }
 
 async function createRoom(page: Page, name: string, language: string): Promise<string> {
-  await openJoinScreen(page);
-  await page.getByLabel('Your name').fill(name);
-  await page.getByLabel('You read and write in').selectOption(language);
+  await enterAsGuest(page, name, language);
   await page.getByRole('button', { name: 'Create a room' }).click();
   await page.getByLabel('Room name').fill(ROOM_NAME);
   await page.getByRole('button', { name: 'Create and join' }).click();
   await expect(page.getByRole('heading', { name: ROOM_NAME })).toBeVisible();
 
+  // The room code lives in the Invite panel, not in the header.
+  await page.locator('header details summary').first().click();
+  await page.getByRole('button', { name: 'Invite' }).click();
   const code = page.locator('header').getByText(/^[A-Z0-9]{8}$/).first();
   await expect(code).toBeVisible();
   return (await code.innerText()).trim();
@@ -38,11 +44,10 @@ async function joinRoomWithCode(
   language: string,
   code: string,
 ): Promise<void> {
-  await openJoinScreen(page);
-  await page.getByLabel('Your name').fill(name);
-  await page.getByLabel('You read and write in').selectOption(language);
-  await page.getByLabel('Room code').fill(code);
-  await page.getByRole('button', { name: 'Join room' }).click();
+  await enterAsGuest(page, name, language);
+  // The workspace UI follows the guest's language, so target the pane by shape, not copy.
+  await page.locator('main input').fill(code);
+  await page.locator('main button[type="submit"]').click();
   await expect(page.getByRole('heading', { name: ROOM_NAME })).toBeVisible();
 }
 
@@ -96,10 +101,13 @@ test('two people read each other in their own language, and history survives a r
 
   // A reload ends the in-memory session; rejoining replays the history.
   await alice.reload();
-  await expect(alice.getByLabel('Your name')).toBeVisible();
+  await expect(alice.getByRole('heading', { name: 'SignBridge' })).toBeVisible();
+  await alice.getByRole('button', { name: 'Continue as guest' }).click();
   await alice.getByLabel('Your name').fill('Mira');
-  await alice.getByLabel('Room code').fill(code);
-  await alice.getByRole('button', { name: 'Join room' }).click();
+  await alice.getByRole('button', { name: 'Continue as guest' }).click();
+  await expect(alice.locator('aside')).toBeVisible();
+  await alice.locator('main input').fill(code);
+  await alice.locator('main button[type="submit"]').click();
   await expect(alice.getByRole('heading', { name: ROOM_NAME })).toBeVisible();
   await expect(alice.getByText('[en] おはよう')).toBeVisible();
   await expect(alice.getByText('Good morning')).toBeVisible();

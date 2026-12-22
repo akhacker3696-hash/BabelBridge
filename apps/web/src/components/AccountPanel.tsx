@@ -1,17 +1,15 @@
 /**
- * Sign in, create an account, or recover one (Phase 6.3, ADR-018).
+ * Sign in or create an account (Phase 6.3, ADR-018).
  *
- * Deliberately small: a few fields, one button. A returning user signs in, gets their
- * rooms back, and the unread badges mean something. A user who forgot the passphrase
- * uses the recovery code instead of asking anyone for help.
+ * Deliberately small: a few fields, one button. A returning user signs in and gets their
+ * rooms back; a new user creates an account and enters right away.
  */
 
 import { DEFAULT_LANGUAGE, LANGUAGES, getLanguage } from '@babelbridge/shared';
 import { useState, type FormEvent } from 'react';
 import { fill, useStrings } from '../i18n';
-import { ApiError, recoverAccount, signIn, signUp } from '../lib/api';
+import { ApiError, signIn, signUp } from '../lib/api';
 import type { Session } from '../lib/session';
-import { RecoveryCodePanel } from './RecoveryCodePanel';
 
 type Props = {
   readonly initialDisplayName: string;
@@ -19,31 +17,19 @@ type Props = {
   readonly onSignedIn: (session: Session) => void;
 };
 
-type Mode = 'sign-in' | 'sign-up' | 'recover';
+type Mode = 'sign-in' | 'sign-up';
 
 export function AccountPanel({ initialDisplayName, initialLanguage, onSignedIn }: Props): JSX.Element {
   const strings = useStrings();
   const [mode, setMode] = useState<Mode>('sign-in');
   const [handle, setHandle] = useState('');
   const [passphrase, setPassphrase] = useState('');
-  const [recoveryCode, setRecoveryCode] = useState('');
   const [displayName, setDisplayName] = useState(initialDisplayName);
   const [language, setLanguage] = useState(initialLanguage);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  /** Signed in, but the recovery code must be saved before the room opens. */
-  const [pending, setPending] = useState<{ session: Session; code: string } | null>(null);
 
-  const canSubmit =
-    handle.trim().length >= 3 &&
-    !isBusy &&
-    (mode === 'recover'
-      ? recoveryCode.trim().length > 0 && passphrase.length >= 10
-      : passphrase.length >= 10);
-
-  const finish = (session: { token: string; user: Session['user'] }, code: string): void => {
-    setPending({ session: { token: session.token, user: session.user }, code });
-  };
+  const canSubmit = handle.trim().length >= 3 && !isBusy && passphrase.length >= 10;
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -58,47 +44,27 @@ export function AccountPanel({ initialDisplayName, initialLanguage, onSignedIn }
         return;
       }
 
-      if (mode === 'recover') {
-        const session = await recoverAccount({
-          handle: handle.trim(),
-          recoveryCode: recoveryCode.trim(),
-          newPassphrase: passphrase,
-        });
-        finish(session, session.recoveryCode);
-        setIsBusy(false);
-        return;
-      }
-
       const session = await signUp({
         handle: handle.trim(),
         passphrase,
         displayName: displayName.trim() || handle.trim(),
         language,
       });
-      finish(session, session.recoveryCode);
-      setIsBusy(false);
+      onSignedIn({ token: session.token, user: session.user });
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : strings.join.unreachable);
       setIsBusy(false);
     }
   };
 
-  if (pending !== null) {
-    return (
-      <div className="mt-4 border-t border-indigo-100 pt-4 dark:border-neutral-800">
-        <RecoveryCodePanel code={pending.code} onDone={() => onSignedIn(pending.session)} />
-      </div>
-    );
-  }
-
   return (
-    <form onSubmit={(event) => void submit(event)} className="mt-4 space-y-3 border-t border-indigo-100 pt-4 dark:border-neutral-800">
+    <form onSubmit={(event) => void submit(event)} className="mt-4 space-y-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
       <div className="flex gap-2" role="group" aria-label={strings.account.label}>
         <button
           type="button"
           aria-pressed={mode === 'sign-in'}
           onClick={() => setMode('sign-in')}
-          className="flex-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium aria-pressed:border-indigo-600 aria-pressed:bg-indigo-600 aria-pressed:text-white dark:border-neutral-700"
+          className="flex-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white dark:border-neutral-700"
         >
           {strings.account.signIn}
         </button>
@@ -106,15 +72,11 @@ export function AccountPanel({ initialDisplayName, initialLanguage, onSignedIn }
           type="button"
           aria-pressed={mode === 'sign-up'}
           onClick={() => setMode('sign-up')}
-          className="flex-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium aria-pressed:border-indigo-600 aria-pressed:bg-indigo-600 aria-pressed:text-white dark:border-neutral-700"
+          className="flex-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white dark:border-neutral-700"
         >
           {strings.account.signUp}
         </button>
       </div>
-
-      {mode === 'recover' && (
-        <p className="text-xs text-neutral-600 dark:text-neutral-400">{strings.account.forgotNote}</p>
-      )}
 
       <label className="block">
         <span className="text-xs font-medium">{strings.account.handle}</span>
@@ -131,24 +93,8 @@ export function AccountPanel({ initialDisplayName, initialLanguage, onSignedIn }
         </span>
       </label>
 
-      {mode === 'recover' && (
-        <label className="block">
-          <span className="text-xs font-medium">{strings.account.recoveryCode}</span>
-          <input
-            required
-            value={recoveryCode}
-            onChange={(event) => setRecoveryCode(event.target.value)}
-            autoComplete="one-time-code"
-            spellCheck={false}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-neutral-500 dark:border-neutral-700 dark:bg-neutral-950"
-          />
-        </label>
-      )}
-
       <label className="block">
-        <span className="text-xs font-medium">
-          {mode === 'recover' ? strings.account.newPassphrase : strings.account.passphrase}
-        </span>
+        <span className="text-xs font-medium">{strings.account.passphrase}</span>
         <input
           required
           type="password"
@@ -202,38 +148,14 @@ export function AccountPanel({ initialDisplayName, initialLanguage, onSignedIn }
       <button
         type="submit"
         disabled={!canSubmit}
-        className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-indigo-500"
+        className="w-full rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white  hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-neutral-800"
       >
         {isBusy
-          ? mode === 'recover'
-            ? strings.account.recovering
-            : strings.account.busy
+          ? strings.account.busy
           : mode === 'sign-in'
             ? strings.account.signIn
-            : mode === 'recover'
-              ? strings.account.recover
-              : strings.account.signUp}
+            : strings.account.signUp}
       </button>
-
-      {mode === 'sign-in' && (
-        <button
-          type="button"
-          onClick={() => setMode('recover')}
-          className="w-full text-center text-xs font-medium text-indigo-700 underline underline-offset-2 dark:text-indigo-300"
-        >
-          {strings.account.forgot}
-        </button>
-      )}
-
-      {mode === 'recover' && (
-        <button
-          type="button"
-          onClick={() => setMode('sign-in')}
-          className="w-full text-center text-xs font-medium text-neutral-600 underline underline-offset-2 dark:text-neutral-400"
-        >
-          {strings.account.backToSignIn}
-        </button>
-      )}
 
       {mode === 'sign-up' && (
         <p className="text-center text-[11px] text-neutral-600 dark:text-neutral-400">

@@ -10,7 +10,10 @@
     "yourLanguage": "twój język",
     "uiLanguage": "Język interfejsu",
     "uiLanguageAuto": "Dopasuj do mojego języka",
-    "someone": "Ktoś"
+    "someone": "Ktoś",
+    "theme": "Motyw",
+    "themeLight": "Jasny",
+    "themeDark": "Ciemny"
   },
   "join": {
     "yourName": "Twoje imię",
@@ -28,7 +31,8 @@
     "joining": "Dołączanie…",
     "languageNotice": "Będziesz czytać i pisać w {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Nie można połączyć się z serwerem — sprawdź, czy działa, i spróbuj ponownie."
+    "unreachable": "Nie można połączyć się z serwerem — sprawdź, czy działa, i spróbuj ponownie.",
+    "guest": "Kontynuuj jako gość"
   },
   "account": {
     "label": "Konto",
@@ -42,9 +46,6 @@
     "busy": "Chwileczkę…",
     "note": "Z kontem twoje pokoje i stan przeczytania wracają na każdym urządzeniu. Rozmawiasz w {language}.",
     "signOut": "Wyloguj się",
-    "keep": "Zachowaj ten pokój",
-    "keepNote": "Pokój, jego wiadomości i stan przeczytania zostają. Nie ma resetowania, więc zachowaj hasło bezpiecznie.",
-    "keepBusy": "Zapisywanie…",
     "recoveryTitle": "Kod odzyskiwania",
     "recoveryNote": "Zapisz ten kod teraz. To droga powrotu, jeśli zapomnisz hasła. Pokazuje się raz i nigdy więcej.",
     "recoveryCopy": "Kopiuj",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Brak połączenia",
     "leave": "Wyjdź",
-    "more": "Więcej opcji"
+    "more": "Więcej opcji",
+    "invite": "Zaproś"
   },
   "banner": {
     "connecting": "Łączenie…",
@@ -135,7 +137,6 @@
     "you": "{name} (ty)"
   },
   "moderation": {
-    "open": "Moderacja",
     "title": "Moderacja",
     "members": "Kto może mówić",
     "muted": "wyciszony",
@@ -175,25 +176,15 @@
     "unread": "{count} nowych",
     "unreadLabel": "{count} nieprzeczytanych wiadomości",
     "owner": "właściciel",
-    "member": "uczestnik"
+    "member": "uczestnik",
+    "newChat": "Nowy czat"
   },
-  "glossary": {
-    "open": "Słownik",
-    "title": "Słownik pokoju",
-    "readOnly": "Tylko właściciel pokoju zmienia tę listę; każdy uczestnik może ją czytać.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Wczytywanie…",
-    "loadFailed": "Nie udało się wczytać słownika.",
-    "save": "Zapisz",
-    "empty": "Nie ma jeszcze haseł.",
-    "openTitle": "Własne słowa pokoju, poza tłumaczeniem",
-    "hint": "Te słowa nigdy nie są tłumaczone. Jedno hasło w wierszu, do 50.",
-    "saving": "Zapisywanie…",
-    "saved": "Zapisano.",
-    "saveFailed": "Nie udało się zapisać słownika."
+  "information": {
+    "open": "Informacje",
+    "title": "Informacje",
+    "loadFailed": "Nie udało się wczytać informacji."
   },
   "settings": {
-    "open": "Tłumaczenie",
     "title": "Tłumaczenie",
     "loadFailed": "Nie udało się wczytać ustawień tłumaczenia.",
     "feedback": "Tłumaczenia zgłoszone jako błędne",

@@ -10,7 +10,10 @@
     "yourLanguage": "tvůj jazyk",
     "uiLanguage": "Jazyk rozhraní",
     "uiLanguageAuto": "Podle mého jazyka",
-    "someone": "Někdo"
+    "someone": "Někdo",
+    "theme": "Motiv",
+    "themeLight": "Světlé",
+    "themeDark": "Tmavé"
   },
   "join": {
     "yourName": "Tvé jméno",
@@ -28,7 +31,8 @@
     "joining": "Připojování…",
     "languageNotice": "Budeš číst a psát v jazyce {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Server není dostupný. Zkontroluj, že běží, a zkus to znovu."
+    "unreachable": "Server není dostupný. Zkontroluj, že běží, a zkus to znovu.",
+    "guest": "Pokračovat jako host"
   },
   "account": {
     "label": "Účet",
@@ -42,9 +46,6 @@
     "busy": "Moment…",
     "note": "S účtem se ti místnosti a stav přečtení vrátí na každém zařízení. Píšeš v jazyce {language}.",
     "signOut": "Odhlásit se",
-    "keep": "Ponechat tuto místnost",
-    "keepNote": "Místnost, její zprávy a stav přečtení zůstanou. Reset není, proto přístupovou frázi dobře schovej.",
-    "keepBusy": "Ukládání…",
     "recoveryTitle": "Kód pro obnovení",
     "recoveryNote": "Ulož si tento kód hned. Je to cesta zpět, když zapomeneš přístupovou frázi. Zobrazí se jednou a už nikdy.",
     "recoveryCopy": "Kopírovat",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Nepřipojeno",
     "leave": "Odejít",
-    "more": "Další možnosti"
+    "more": "Další možnosti",
+    "invite": "Pozvat"
   },
   "banner": {
     "connecting": "Připojování…",
@@ -135,7 +137,6 @@
     "you": "{name} (ty)"
   },
   "moderation": {
-    "open": "Moderace",
     "title": "Moderace",
     "members": "Kdo může mluvit",
     "muted": "ztlumeno",
@@ -175,25 +176,15 @@
     "unread": "{count} nových",
     "unreadLabel": "{count} nepřečtených zpráv",
     "owner": "vlastník",
-    "member": "člen"
+    "member": "člen",
+    "newChat": "Nový chat"
   },
-  "glossary": {
-    "open": "Slovník",
-    "title": "Slovník místnosti",
-    "readOnly": "Seznam mění jen vlastník místnosti; každý člen ho může číst.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Načítání…",
-    "loadFailed": "Slovník se nepodařilo načíst.",
-    "save": "Uložit",
-    "empty": "Zatím žádné výrazy.",
-    "openTitle": "Vlastní slova místnosti, mimo překlad",
-    "hint": "Tato slova se nikdy nepřekládají. Jeden výraz na řádek, až 50.",
-    "saving": "Ukládání…",
-    "saved": "Uloženo.",
-    "saveFailed": "Slovník se nepodařilo uložit."
+  "information": {
+    "open": "Informace",
+    "title": "Informace",
+    "loadFailed": "Informace se nepodařilo načíst."
   },
   "settings": {
-    "open": "Překlad",
     "title": "Překlad",
     "loadFailed": "Nastavení překladu se nepodařilo načíst.",
     "feedback": "Překlady nahlášené jako špatné",

@@ -10,7 +10,10 @@
     "yourLanguage": "deine Sprache",
     "uiLanguage": "Sprache der Oberfläche",
     "uiLanguageAuto": "Meiner Sprache folgen",
-    "someone": "Jemand"
+    "someone": "Jemand",
+    "theme": "Design",
+    "themeLight": "Hell",
+    "themeDark": "Dunkel"
   },
   "join": {
     "yourName": "Dein Name",
@@ -28,7 +31,8 @@
     "joining": "Beitritt…",
     "languageNotice": "Du liest und schreibst in {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Der Server ist nicht erreichbar. Prüfe, ob er läuft, und versuch es erneut."
+    "unreachable": "Der Server ist nicht erreichbar. Prüfe, ob er läuft, und versuch es erneut.",
+    "guest": "Als Gast fortfahren"
   },
   "account": {
     "label": "Konto",
@@ -42,9 +46,6 @@
     "busy": "Einen Moment…",
     "note": "Mit einem Konto kommen deine Räume und dein Lesestand auf jedem Gerät zurück. Du chattest in {language}.",
     "signOut": "Abmelden",
-    "keep": "Diesen Raum behalten",
-    "keepNote": "Der Raum, seine Nachrichten und dein Lesestand bleiben. Es gibt kein Zurücksetzen, also bewahre die Passphrase gut auf.",
-    "keepBusy": "Speichern…",
     "recoveryTitle": "Wiederherstellungscode",
     "recoveryNote": "Speichere diesen Code jetzt. Er ist der Weg zurück, wenn du die Passphrase vergisst. Er wird nur einmal angezeigt.",
     "recoveryCopy": "Kopieren",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Nicht verbunden",
     "leave": "Verlassen",
-    "more": "Weitere Optionen"
+    "more": "Weitere Optionen",
+    "invite": "Einladen"
   },
   "banner": {
     "connecting": "Verbinde…",
@@ -135,7 +137,6 @@
     "you": "{name} (du)"
   },
   "moderation": {
-    "open": "Moderation",
     "title": "Moderation",
     "members": "Wer sprechen darf",
     "muted": "stumm",
@@ -175,25 +176,15 @@
     "unread": "{count} neu",
     "unreadLabel": "{count} ungelesene Nachrichten",
     "owner": "Ersteller",
-    "member": "Mitglied"
+    "member": "Mitglied",
+    "newChat": "Neuer Chat"
   },
-  "glossary": {
-    "open": "Glossar",
-    "title": "Glossar des Raums",
-    "readOnly": "Nur der Raum-Ersteller ändert diese Liste; jedes Mitglied kann sie lesen.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Lade…",
-    "loadFailed": "Das Glossar konnte nicht geladen werden.",
-    "save": "Speichern",
-    "empty": "Noch keine Begriffe.",
-    "openTitle": "Die eigenen Wörter des Raums, außerhalb der Übersetzung",
-    "hint": "Diese Wörter werden nie übersetzt. Ein Begriff pro Zeile, bis 50.",
-    "saving": "Speichere…",
-    "saved": "Gespeichert.",
-    "saveFailed": "Das Glossar konnte nicht gespeichert werden."
+  "information": {
+    "open": "Informationen",
+    "title": "Informationen",
+    "loadFailed": "Die Informationen konnten nicht geladen werden."
   },
   "settings": {
-    "open": "Übersetzung",
     "title": "Übersetzung",
     "loadFailed": "Die Übersetzungseinstellungen konnten nicht geladen werden.",
     "feedback": "Als falsch gemeldete Übersetzungen",

@@ -1,7 +1,7 @@
 /**
  * Room overflow menu (docs/12 §3.4). The header keeps the room name, join code, presence,
- * the interface language, the room list and the profile. Owner tools, the glossary,
- * account actions and Leave live here, one click away, so the header stays one row.
+ * the interface language, the room list and the profile. Invite, the owner's information
+ * panel and Leave live here, one click away, so the header stays one row.
  */
 
 import { useRef, useState } from 'react';
@@ -41,12 +41,12 @@ export function RoomMenu({ groups }: Props): JSX.Element {
       <summary
         aria-label={strings.header.more}
         title={strings.header.more}
-        className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-neutral-200 text-base leading-none text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+        className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-md border border-neutral-200 text-base leading-none text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
       >
         <span aria-hidden="true">⋯</span>
       </summary>
 
-      <div className="absolute end-0 top-9 z-20 w-48 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+      <div className="absolute end-0 top-9 z-20 w-48 rounded-lg border border-neutral-200 bg-white p-1 shadow-md dark:border-neutral-700 dark:bg-neutral-900">
         {groups
           .filter((group) => group.length > 0)
           .map((group, index) => (

@@ -10,7 +10,10 @@
     "yourLanguage": "dit sprog",
     "uiLanguage": "Sprog i grænsefladen",
     "uiLanguageAuto": "Følg mit sprog",
-    "someone": "Nogen"
+    "someone": "Nogen",
+    "theme": "Tema",
+    "themeLight": "Lys",
+    "themeDark": "Mørk"
   },
   "join": {
     "yourName": "Dit navn",
@@ -28,7 +31,8 @@
     "joining": "Deltager…",
     "languageNotice": "Du vil læse og skrive på {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Serveren kan ikke nås. Kontroller, at den kører, og prøv igen."
+    "unreachable": "Serveren kan ikke nås. Kontroller, at den kører, og prøv igen.",
+    "guest": "Fortsæt som gæst"
   },
   "account": {
     "label": "Konto",
@@ -42,9 +46,6 @@
     "busy": "Et øjeblik…",
     "note": "Med en konto kommer dine rum og din læsestatus tilbage på enhver enhed. Du chatter på {language}.",
     "signOut": "Log ud",
-    "keep": "Behold dette rum",
-    "keepNote": "Rummet, dets beskeder og din læsestatus bliver. Der er ingen nulstilling, så opbevar adgangssætningen sikkert.",
-    "keepBusy": "Gemmer…",
     "recoveryTitle": "Gendannelseskode",
     "recoveryNote": "Gem denne kode nu. Det er vejen tilbage, hvis du glemmer adgangssætningen. Den vises én gang og aldrig igen.",
     "recoveryCopy": "Kopiér",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Ikke forbundet",
     "leave": "Forlad",
-    "more": "Flere muligheder"
+    "more": "Flere muligheder",
+    "invite": "Inviter"
   },
   "banner": {
     "connecting": "Forbinder…",
@@ -135,7 +137,6 @@
     "you": "{name} (dig)"
   },
   "moderation": {
-    "open": "Moderering",
     "title": "Moderering",
     "members": "Hvem må tale",
     "muted": "dæmpet",
@@ -175,25 +176,15 @@
     "unread": "{count} nye",
     "unreadLabel": "{count} ulæste beskeder",
     "owner": "ejer",
-    "member": "medlem"
+    "member": "medlem",
+    "newChat": "Ny chat"
   },
-  "glossary": {
-    "open": "Ordliste",
-    "title": "Rummets ordliste",
-    "readOnly": "Kun rummets ejer ændrer listen; hvert medlem kan læse den.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Indlæser…",
-    "loadFailed": "Ordlisten kunne ikke indlæses.",
-    "save": "Gem",
-    "empty": "Ingen udtryk endnu.",
-    "openTitle": "Rummets egne ord, uden for oversættelsen",
-    "hint": "Disse ord oversættes aldrig. Ét udtryk pr. linje, op til 50.",
-    "saving": "Gemmer…",
-    "saved": "Gemt.",
-    "saveFailed": "Ordlisten kunne ikke gemmes."
+  "information": {
+    "open": "Information",
+    "title": "Information",
+    "loadFailed": "Kunne ikke indlæse oplysningerne."
   },
   "settings": {
-    "open": "Oversættelse",
     "title": "Oversættelse",
     "loadFailed": "Oversættelsesindstillingerne kunne ikke indlæses.",
     "feedback": "Oversættelser anmeldt som forkerte",

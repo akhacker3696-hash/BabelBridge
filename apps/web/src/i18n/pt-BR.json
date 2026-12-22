@@ -10,7 +10,10 @@
     "yourLanguage": "seu idioma",
     "uiLanguage": "Idioma da interface",
     "uiLanguageAuto": "Seguir meu idioma",
-    "someone": "Alguém"
+    "someone": "Alguém",
+    "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Escuro"
   },
   "join": {
     "yourName": "Seu nome",
@@ -28,7 +31,8 @@
     "joining": "Entrando…",
     "languageNotice": "Você vai ler e escrever em {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Não foi possível falar com o servidor. Verifique se ele está rodando e tente de novo."
+    "unreachable": "Não foi possível falar com o servidor. Verifique se ele está rodando e tente de novo.",
+    "guest": "Continuar como convidado"
   },
   "account": {
     "label": "Conta",
@@ -42,9 +46,6 @@
     "busy": "Um instante…",
     "note": "Com uma conta, suas salas e o que você já leu voltam em qualquer aparelho. Você conversa em {language}.",
     "signOut": "Sair",
-    "keep": "Manter esta sala",
-    "keepNote": "A sala, as mensagens e o que você já leu ficam. O código de recuperação aparece uma vez só.",
-    "keepBusy": "Salvando…",
     "recoveryTitle": "Código de recuperação",
     "recoveryNote": "Guarde este código agora. Ele traz você de volta se esquecer a frase secreta. Ele não aparece de novo.",
     "recoveryCopy": "Copiar",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Sem conexão",
     "leave": "Sair da sala",
-    "more": "Mais opções"
+    "more": "Mais opções",
+    "invite": "Convidar"
   },
   "banner": {
     "connecting": "Conectando…",
@@ -154,25 +156,15 @@
     "unread": "{count} nova(s)",
     "unreadLabel": "{count} mensagens não lidas",
     "owner": "dono",
-    "member": "membro"
+    "member": "membro",
+    "newChat": "Nova conversa"
   },
-  "glossary": {
-    "open": "Glossário",
-    "title": "Glossário da sala",
-    "readOnly": "Só o dono da sala muda esta lista; todo membro pode ler.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Carregando…",
-    "loadFailed": "Não foi possível carregar o glossário.",
-    "save": "Salvar",
-    "empty": "Ainda não há termos.",
-    "openTitle": "As palavras da sala, fora da tradução",
-    "hint": "Estas palavras nunca são traduzidas. Um termo por linha, até 50.",
-    "saving": "Salvando…",
-    "saved": "Salvo.",
-    "saveFailed": "Não foi possível salvar o glossário."
+  "information": {
+    "open": "Informações",
+    "title": "Informações",
+    "loadFailed": "Não foi possível carregar as informações."
   },
   "settings": {
-    "open": "Tradução",
     "title": "Tradução",
     "loadFailed": "Não foi possível carregar as configurações de tradução.",
     "feedback": "Traduções marcadas como erradas",
@@ -200,7 +192,6 @@
     "saving": "Salvando…"
   },
   "moderation": {
-    "open": "Moderação",
     "title": "Moderação",
     "members": "Quem pode falar",
     "muted": "silenciado",

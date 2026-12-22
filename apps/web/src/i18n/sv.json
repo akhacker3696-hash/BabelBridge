@@ -10,7 +10,10 @@
     "yourLanguage": "ditt språk",
     "uiLanguage": "Gränssnittsspråk",
     "uiLanguageAuto": "Följ mitt språk",
-    "someone": "Någon"
+    "someone": "Någon",
+    "theme": "Tema",
+    "themeLight": "Ljus",
+    "themeDark": "Mörk"
   },
   "join": {
     "yourName": "Ditt namn",
@@ -28,7 +31,8 @@
     "joining": "Går med…",
     "languageNotice": "Du kommer att läsa och skriva på {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Servern kan inte nås. Kontrollera att den körs och försök igen."
+    "unreachable": "Servern kan inte nås. Kontrollera att den körs och försök igen.",
+    "guest": "Fortsätt som gäst"
   },
   "account": {
     "label": "Konto",
@@ -42,9 +46,6 @@
     "busy": "Ett ögonblick…",
     "note": "Med ett konto kommer dina rum och din lässtatus tillbaka på alla enheter. Du chattar på {language}.",
     "signOut": "Logga ut",
-    "keep": "Behåll det här rummet",
-    "keepNote": "Rummet, dess meddelanden och din lässtatus stannar. Det finns ingen återställning, så förvara lösenfrasen säkert.",
-    "keepBusy": "Sparar…",
     "recoveryTitle": "Återställningskod",
     "recoveryNote": "Spara den här koden nu. Den är vägen tillbaka om du glömmer lösenfrasen. Den visas en gång och aldrig igen.",
     "recoveryCopy": "Kopiera",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Inte ansluten",
     "leave": "Lämna",
-    "more": "Fler alternativ"
+    "more": "Fler alternativ",
+    "invite": "Bjud in"
   },
   "banner": {
     "connecting": "Ansluter…",
@@ -135,7 +137,6 @@
     "you": "{name} (du)"
   },
   "moderation": {
-    "open": "Moderering",
     "title": "Moderering",
     "members": "Vem som får tala",
     "muted": "tystad",
@@ -175,25 +176,15 @@
     "unread": "{count} nya",
     "unreadLabel": "{count} olästa meddelanden",
     "owner": "ägare",
-    "member": "medlem"
+    "member": "medlem",
+    "newChat": "Ny chatt"
   },
-  "glossary": {
-    "open": "Ordlista",
-    "title": "Rummets ordlista",
-    "readOnly": "Bara rummets ägare ändrar listan; varje medlem kan läsa den.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Läser in…",
-    "loadFailed": "Ordlistan kunde inte läsas in.",
-    "save": "Spara",
-    "empty": "Inga termer än.",
-    "openTitle": "Rummets egna ord, utanför översättningen",
-    "hint": "De här orden översätts aldrig. En term per rad, upp till 50.",
-    "saving": "Sparar…",
-    "saved": "Sparat.",
-    "saveFailed": "Ordlistan kunde inte sparas."
+  "information": {
+    "open": "Information",
+    "title": "Information",
+    "loadFailed": "Det gick inte att läsa in informationen."
   },
   "settings": {
-    "open": "Översättning",
     "title": "Översättning",
     "loadFailed": "Översättningsinställningarna kunde inte läsas in.",
     "feedback": "Översättningar anmälda som fel",

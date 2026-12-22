@@ -10,7 +10,10 @@
     "yourLanguage": "tu idioma",
     "uiLanguage": "Idioma de la interfaz",
     "uiLanguageAuto": "Seguir mi idioma",
-    "someone": "Alguien"
+    "someone": "Alguien",
+    "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro"
   },
   "join": {
     "yourName": "Tu nombre",
@@ -28,7 +31,8 @@
     "joining": "Entrando…",
     "languageNotice": "Vas a leer y escribir en {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "No se puede conectar con el servidor. Comprueba que está en marcha e inténtalo de nuevo."
+    "unreachable": "No se puede conectar con el servidor. Comprueba que está en marcha e inténtalo de nuevo.",
+    "guest": "Continuar como invitado"
   },
   "account": {
     "label": "Cuenta",
@@ -42,9 +46,6 @@
     "busy": "Un momento…",
     "note": "Con una cuenta, tus salas y lo que ya has leído vuelven en cualquier dispositivo. Chateas en {language}.",
     "signOut": "Salir",
-    "keep": "Conservar esta sala",
-    "keepNote": "La sala, sus mensajes y lo que ya has leído se quedan. No hay restablecimiento, así que guarda bien la frase secreta.",
-    "keepBusy": "Guardando…",
     "recoveryTitle": "Código de recuperación",
     "recoveryNote": "Guarda este código ahora. Es la forma de volver si olvidas la frase secreta. Se muestra una vez y nunca más.",
     "recoveryCopy": "Copiar",
@@ -72,7 +73,8 @@
     "offline": "Sin conexión",
     "notConnectedTitle": "No conectado",
     "leave": "Salir",
-    "more": "Más opciones"
+    "more": "Más opciones",
+    "invite": "Invitar"
   },
   "banner": {
     "connecting": "Conectando…",
@@ -135,7 +137,6 @@
     "you": "{name} (tú)"
   },
   "moderation": {
-    "open": "Moderación",
     "title": "Moderación",
     "members": "Quién puede hablar",
     "muted": "silenciado",
@@ -175,25 +176,15 @@
     "unread": "{count} nuevo(s)",
     "unreadLabel": "{count} mensajes sin leer",
     "owner": "dueño",
-    "member": "miembro"
+    "member": "miembro",
+    "newChat": "Nuevo chat"
   },
-  "glossary": {
-    "open": "Glosario",
-    "title": "Glosario de la sala",
-    "readOnly": "Solo el dueño de la sala cambia esta lista; cualquier miembro puede leerla.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Cargando…",
-    "loadFailed": "No se pudo cargar el glosario.",
-    "save": "Guardar",
-    "empty": "Todavía no hay términos.",
-    "openTitle": "Las palabras propias de la sala, fuera de la traducción",
-    "hint": "Estas palabras nunca se traducen. Un término por línea, hasta 50.",
-    "saving": "Guardando…",
-    "saved": "Guardado.",
-    "saveFailed": "No se pudo guardar el glosario."
+  "information": {
+    "open": "Información",
+    "title": "Información",
+    "loadFailed": "No se pudo cargar la información."
   },
   "settings": {
-    "open": "Traducción",
     "title": "Traducción",
     "loadFailed": "No se pudo cargar la configuración de traducción.",
     "feedback": "Traducciones marcadas como incorrectas",

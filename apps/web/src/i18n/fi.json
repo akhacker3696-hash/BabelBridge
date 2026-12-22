@@ -10,7 +10,10 @@
     "yourLanguage": "oma kielesi",
     "uiLanguage": "Käyttöliittymän kieli",
     "uiLanguageAuto": "Seuraa kieltäni",
-    "someone": "Joku"
+    "someone": "Joku",
+    "theme": "Teema",
+    "themeLight": "Vaalea",
+    "themeDark": "Tumma"
   },
   "join": {
     "yourName": "Nimesi",
@@ -28,7 +31,8 @@
     "joining": "Liitytään…",
     "languageNotice": "Luet ja kirjoitat kielellä {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Palvelimeen ei saada yhteyttä. Tarkista, että se on käynnissä, ja yritä uudelleen."
+    "unreachable": "Palvelimeen ei saada yhteyttä. Tarkista, että se on käynnissä, ja yritä uudelleen.",
+    "guest": "Jatka vieraana"
   },
   "account": {
     "label": "Tili",
@@ -42,9 +46,6 @@
     "busy": "Hetki…",
     "note": "Tilin kanssa huoneesi ja lukutilasi palaavat millä tahansa laitteella. Keskustelet kielellä {language}.",
     "signOut": "Kirjaudu ulos",
-    "keep": "Säilytä tämä huone",
-    "keepNote": "Huone, sen viestit ja lukutilasi jäävät. Nollausta ei ole, joten säilytä salalause hyvin.",
-    "keepBusy": "Tallennetaan…",
     "recoveryTitle": "Palautuskoodi",
     "recoveryNote": "Tallenna tämä koodi nyt. Se on paluutie, jos unohdat salalauseen. Se näytetään kerran eikä koskaan uudelleen.",
     "recoveryCopy": "Kopioi",
@@ -72,7 +73,8 @@
     "offline": "Ei verkossa",
     "notConnectedTitle": "Ei yhteyttä",
     "leave": "Poistu",
-    "more": "Lisää vaihtoehtoja"
+    "more": "Lisää vaihtoehtoja",
+    "invite": "Kutsu"
   },
   "banner": {
     "connecting": "Yhdistetään…",
@@ -135,7 +137,6 @@
     "you": "{name} (sinä)"
   },
   "moderation": {
-    "open": "Moderointi",
     "title": "Moderointi",
     "members": "Kuka saa puhua",
     "muted": "mykistetty",
@@ -175,25 +176,15 @@
     "unread": "{count} uutta",
     "unreadLabel": "{count} lukematonta viestiä",
     "owner": "omistaja",
-    "member": "jäsen"
+    "member": "jäsen",
+    "newChat": "Uusi keskustelu"
   },
-  "glossary": {
-    "open": "Sanasto",
-    "title": "Huoneen sanasto",
-    "readOnly": "Vain huoneen omistaja muuttaa listaa; jokainen jäsen voi lukea sen.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Ladataan…",
-    "loadFailed": "Sanastoa ei voitu ladata.",
-    "save": "Tallenna",
-    "empty": "Ei vielä termejä.",
-    "openTitle": "Huoneen omat sanat, käännöksen ulkopuolella",
-    "hint": "Näitä sanoja ei koskaan käännetä. Yksi termi riville, enintään 50.",
-    "saving": "Tallennetaan…",
-    "saved": "Tallennettu.",
-    "saveFailed": "Sanastoa ei voitu tallentaa."
+  "information": {
+    "open": "Tiedot",
+    "title": "Tiedot",
+    "loadFailed": "Tietoja ei voitu ladata."
   },
   "settings": {
-    "open": "Käännös",
     "title": "Käännös",
     "loadFailed": "Käännösasetuksia ei voitu ladata.",
     "feedback": "Vääräksi ilmoitetut käännökset",

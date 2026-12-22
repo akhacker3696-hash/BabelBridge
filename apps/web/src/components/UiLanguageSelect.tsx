@@ -29,7 +29,7 @@ export function UiLanguageSelect(): JSX.Element {
       <select
         value={preference}
         onChange={(event) => setUiLanguagePreference(event.target.value)}
-        className="rounded border border-neutral-200 bg-transparent px-1 py-0.5 text-[11px] dark:border-neutral-700"
+        className="cursor-pointer rounded-md border-0 bg-transparent px-1 py-0.5 text-[11px] text-neutral-500 hover:text-neutral-900 focus:outline-none dark:text-neutral-400 dark:hover:text-neutral-100"
       >
         <option value={UI_LANGUAGE_AUTO}>{strings.common.uiLanguageAuto}</option>
         {UI_LANGUAGES.map((code) => (

@@ -27,7 +27,6 @@ import {
   dequeueSend,
   getChatState,
   getPending,
-  initRoom,
   markFailed,
   markSending,
   markSent,
@@ -53,27 +52,22 @@ import {
   ApiError,
   fetchMessageEdits,
   fetchMessages,
-  fetchRoom,
   leaveRoom,
   reportMessage,
   reportTranslation,
   rotateRoomCode,
-  signOut,
 } from '../lib/api';
-import { clearRooms, clearUnread, forgetRoom, loadRooms } from '../lib/rooms';
+import { clearUnread, forgetRoom, loadRooms } from '../lib/rooms';
 import type { Session } from '../lib/session';
 import { setSession } from '../lib/session';
 import { connectSocket, disconnectSocket, getSocket, readErrorCode } from '../lib/socket';
-import { ClaimRoomForm } from './ClaimRoomForm';
-import { GlossaryPanel } from './GlossaryPanel';
-import { ModerationPanel } from './ModerationPanel';
-import { RoomSettingsPanel } from './RoomSettingsPanel';
+import { InformationPanel } from './InformationPanel';
 import { UiLanguageSelect } from './UiLanguageSelect';
 import { Composer } from './Composer';
 import { MessageList } from './MessageList';
 import { PresenceBar } from './PresenceBar';
 import { ProfileEditor } from './ProfileEditor';
-import { RoomList } from './RoomList';
+import { RoomAvatar } from './RoomAvatar';
 import { RoomMenu, type RoomMenuItem } from './RoomMenu';
 
 const ACK_TIMEOUT_MS = 1_000;
@@ -85,9 +79,11 @@ const INITIAL_HISTORY = 50;
 type Props = {
   readonly session: Session;
   readonly room: RoomSummaryDto;
+  /** Phone only: opens the room list drawer (Workspace owns its state). */
+  readonly onOpenSidebar: () => void;
 };
 
-export function ChatRoom({ session, room }: Props): JSX.Element {
+export function ChatRoom({ session, room, onOpenSidebar }: Props): JSX.Element {
   const strings = useStrings();
   const {
     members,
@@ -104,16 +100,11 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
   } = useChatState();
   const [copied, setCopied] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
-  const [isClaiming, setIsClaiming] = useState(false);
-  /** The room's own words: anyone may look, the owner edits (FR-44). */
-  const [isEditingGlossary, setIsEditingGlossary] = useState(false);
-  /** Owner tool: mutes and the flag list (FR-45, FR-46). */
-  const [isModerating, setIsModerating] = useState(false);
-  /** Owner tool: the room's translator and wrong-translation flags (FR-27, 6.6). */
-  const [isShowingSettings, setIsShowingSettings] = useState(false);
+  /** Owner tool: mutes, flagged messages and wrong-translation reports (FR-27, FR-45, FR-46). */
+  const [isShowingInfo, setIsShowingInfo] = useState(false);
   const [isRotating, setIsRotating] = useState(false);
-  /** The room being opened, so the list can say so instead of silently disabling. */
-  const [switchingTo, setSwitchingTo] = useState<string | null>(null);
+  /** The room code lives in the Invite panel, not in the header. */
+  const [isInviting, setIsInviting] = useState(false);
   const roomId = room.id;
   const isOwner = room.ownerId === session.user.id;
 
@@ -512,27 +503,6 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
     }
   };
 
-  /**
-   * Switching rooms keeps membership in both (FR-07): only the socket leaves the old
-   * room, so nothing is joined twice and the old room stays in the list.
-   */
-  const switchRoom = async (nextRoomId: string): Promise<void> => {
-    if (nextRoomId === roomId) return;
-    setSwitchingTo(nextRoomId);
-    setError(null);
-    try {
-      const membership = await fetchRoom(session.token, nextRoomId);
-      initRoom(membership.room, membership.members);
-      // The socket never dropped, so a room switch must not show "Connecting…". The
-      // room effect above sends `room:leave` for the old room and `room:join` for this one.
-      if (getSocket()?.connected === true) setConnection('online');
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : strings.errors.openRoom);
-    } finally {
-      setSwitchingTo(null);
-    }
-  };
-
   const leave = async (): Promise<void> => {
     try {
       // Membership is what stops events; a failed call must not trap the user in the room.
@@ -540,11 +510,9 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
     } catch {
       // Leaving locally is still correct: the socket disconnects, so nothing arrives.
     }
+    // Leave only this room: the session and the other rooms stay (FR-08).
     forgetRoom(roomId);
     resetChat();
-    setSession(null);
-    // The next guest is a different user; their room list must start empty.
-    clearRooms();
   };
 
   /** Author-only edit (6.4). Returns an error message to show inside the bubble. */
@@ -589,138 +557,113 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
     setSession({ token: session.token, user });
   };
 
-  /** A claimed guest keeps the open room; only the token and the account flag change. */
-  const claimed = (next: { token: string; user: UserDto }): void => {
-    setSession(next);
-    setIsClaiming(false);
-    void loadRooms(next.token);
-  };
-
-  /** Revokes every session of this account, then clears the local state (ADR-018). */
-  const endAccount = async (): Promise<void> => {
-    try {
-      await signOut(session.token);
-    } catch {
-      // A failed call must not trap the user in the room; the token dies on expiry.
-    }
-    resetChat();
-    setSession(null);
-    clearRooms();
-  };
-
-  /** Secondary room and account actions live behind the ⋯ menu so the header stays one row. */
+  /** Secondary room actions live behind the ⋯ menu so the header stays one row. */
   const roomMenuGroups: readonly (readonly RoomMenuItem[])[] = [
     [
+      {
+        label: strings.header.invite,
+        onSelect: () => setIsInviting((current) => !current),
+      },
       ...(isOwner
         ? [
             {
-              label: isRotating ? strings.header.newCodeBusy : strings.header.newCode,
-              onSelect: () => void rotate(),
-              disabled: isRotating,
-            },
-            {
-              label: strings.settings.open,
-              onSelect: () => setIsShowingSettings((current) => !current),
-            },
-            {
-              label: strings.moderation.open,
-              onSelect: () => setIsModerating((current) => !current),
+              label: strings.information.open,
+              onSelect: () => setIsShowingInfo((current) => !current),
             },
           ]
         : []),
-      {
-        label: strings.glossary.open,
-        onSelect: () => setIsEditingGlossary((current) => !current),
-      },
     ],
-    [
-      session.user.isGuest
-        ? {
-            label: strings.account.keep,
-            onSelect: () => setIsClaiming((current) => !current),
-          }
-        : { label: strings.account.signOut, onSelect: () => void endAccount() },
-      { label: strings.header.leave, onSelect: () => void leave(), danger: true },
-    ],
+    [{ label: strings.header.leave, onSelect: () => void leave(), danger: true }],
   ];
 
   return (
-    <div className="relative flex h-screen flex-col bg-canvas text-ink dark:bg-neutral-950 dark:text-neutral-100">
-      <header className="z-10 border-b border-indigo-100/80 bg-white px-4 py-3 shadow-[0_1px_3px_rgba(79,70,229,0.06)] dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2">
-          {/* Room mark: one glance tells you where you are, and whether you are live. */}
-          <div
-            className="relative shrink-0"
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-white text-ink dark:bg-neutral-950 dark:text-neutral-100">
+      <header className="z-10 border-b border-neutral-200 bg-white px-3 py-3 sm:px-4 dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
+          <button
+            type="button"
+            onClick={onOpenSidebar}
+            aria-label={strings.rooms.toggle}
+            title={strings.rooms.toggle}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-neutral-200 text-base leading-none text-neutral-600 hover:bg-neutral-50 md:hidden dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+
+          {/* Connection dot: one glance tells you whether you are live. */}
+          <span
+            aria-hidden="true"
             title={
               connection === 'online' ? strings.header.connected : strings.header.notConnectedTitle
             }
-          >
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-base font-semibold text-white shadow-sm dark:bg-indigo-500">
-              {room.name.trim().charAt(0).toUpperCase() || '#'}
-            </div>
-            <span
-              aria-hidden="true"
-              className={[
-                'absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-neutral-900',
-                connection === 'online' ? 'bg-emerald-500' : 'bg-amber-500',
-              ].join(' ')}
-            />
-          </div>
+            className={[
+              'hidden h-2 w-2 shrink-0 rounded-full sm:block',
+              connection === 'online' ? 'bg-emerald-600' : 'bg-amber-500',
+            ].join(' ')}
+          />
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h1 className="truncate text-base font-semibold tracking-tight">{room.name}</h1>
+          <RoomAvatar roomId={roomId} size={32} />
 
-              {/* Join code is the one thing people pass around, so it gets the accent. */}
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-50 py-0.5 ps-2 pe-1 text-indigo-700 ring-1 ring-inset ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-200 dark:ring-indigo-500/25">
-                <span className="font-mono text-[11px] font-medium tracking-[0.14em]">
-                  {room.code}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void copyCode()}
-                  aria-label={strings.header.copyCode}
-                  className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-500/20"
-                >
-                  {copied ? strings.header.copied : strings.header.copy}
-                </button>
-              </span>
-
-            </div>
-
+          <div className="min-w-0 flex-1 basis-32">
+            <h1 className="truncate text-[15px] font-semibold tracking-tight">{room.name}</h1>
             <div className="mt-1.5">
               <PresenceBar presence={presence} typers={typers} currentUserId={session.user.id} />
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <UiLanguageSelect />
-
-            <RoomList
-              token={session.token}
-              currentRoomId={roomId}
-              onSwitch={(nextRoomId) => void switchRoom(nextRoomId)}
-              switchingTo={switchingTo}
-            />
+            <span className="hidden sm:inline-flex">
+              <UiLanguageSelect />
+            </span>
 
             <button
               type="button"
               onClick={() => setIsEditingProfile((current) => !current)}
               aria-expanded={isEditingProfile}
-              className="flex items-center gap-1.5 rounded-full border border-neutral-200 py-1 ps-1 pe-2.5 text-xs font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+              className="flex items-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
-              >
-                {session.user.displayName.trim().charAt(0).toUpperCase() || '?'}
-              </span>
-              <span className="max-w-24 truncate">{session.user.displayName}</span>
+              <span className="max-w-16 truncate sm:max-w-24">{session.user.displayName}</span>
             </button>
 
             <RoomMenu groups={roomMenuGroups} />
           </div>
         </div>
+
+        {isInviting && (
+          <div className="mx-auto mt-3 max-w-3xl rounded-lg border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-neutral-500">
+                {strings.join.roomCode}
+              </span>
+              <span className="font-mono text-sm tracking-[0.14em]">{room.code}</span>
+              <button
+                type="button"
+                onClick={() => void copyCode()}
+                aria-label={strings.header.copyCode}
+                className="rounded-md border border-neutral-300 px-2 py-1 text-xs font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+              >
+                {copied ? strings.header.copied : strings.header.copy}
+              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => void rotate()}
+                  disabled={isRotating}
+                  className="rounded-md border border-neutral-300 px-2 py-1 text-xs font-medium hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                >
+                  {isRotating ? strings.header.newCodeBusy : strings.header.newCode}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsInviting(false)}
+                className="ms-auto text-xs text-neutral-500 underline underline-offset-2 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+              >
+                {strings.common.dismiss}
+              </button>
+            </div>
+          </div>
+        )}
 
         {isEditingProfile && (
           <div className="mx-auto max-w-3xl">
@@ -733,48 +676,18 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
           </div>
         )}
 
-        {isModerating && isOwner && (
+        {isShowingInfo && isOwner && (
           <div className="mx-auto max-w-3xl">
-            <ModerationPanel
+            <InformationPanel
               token={session.token}
               roomId={roomId}
               currentUserId={session.user.id}
-              onClose={() => setIsModerating(false)}
+              onClose={() => setIsShowingInfo(false)}
               onMemberMuted={setMemberMuted}
             />
           </div>
         )}
 
-        {isShowingSettings && isOwner && (
-          <div className="mx-auto max-w-3xl">
-            <RoomSettingsPanel
-              token={session.token}
-              roomId={roomId}
-              onClose={() => setIsShowingSettings(false)}
-            />
-          </div>
-        )}
-
-        {isEditingGlossary && (
-          <div className="mx-auto max-w-3xl">
-            <GlossaryPanel
-              token={session.token}
-              roomId={roomId}
-              isOwner={isOwner}
-              onClose={() => setIsEditingGlossary(false)}
-            />
-          </div>
-        )}
-
-        {isClaiming && session.user.isGuest && (
-          <div className="mx-auto max-w-3xl">
-            <ClaimRoomForm
-              token={session.token}
-              onClaimed={claimed}
-              onClose={() => setIsClaiming(false)}
-            />
-          </div>
-        )}
       </header>
 
       {connection !== 'online' && (
@@ -850,7 +763,7 @@ export function ChatRoom({ session, room }: Props): JSX.Element {
 
       <Composer roomId={roomId} user={session.user} isMuted={isMuted} />
 
-      <p className="border-t border-indigo-50 bg-white px-4 py-1.5 text-center text-[10px] text-neutral-600 dark:border-neutral-900 dark:bg-neutral-900/60 dark:text-neutral-400">
+      <p className="border-t border-neutral-200 bg-white px-4 py-1.5 text-center text-[10px] text-neutral-400 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-500">
         {strings.app.footer}
       </p>
     </div>

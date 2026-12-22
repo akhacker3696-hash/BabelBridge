@@ -10,7 +10,10 @@
     "yourLanguage": "你的语言",
     "uiLanguage": "界面语言",
     "uiLanguageAuto": "跟随我的语言",
-    "someone": "某人"
+    "someone": "某人",
+    "theme": "主题",
+    "themeLight": "浅色",
+    "themeDark": "深色"
   },
   "join": {
     "yourName": "你的名字",
@@ -28,7 +31,8 @@
     "joining": "正在加入…",
     "languageNotice": "你将用{language}读写。",
     "languageSuffix": " — {name}",
-    "unreachable": "无法连接服务器。请检查它是否在运行，然后重试。"
+    "unreachable": "无法连接服务器。请检查它是否在运行，然后重试。",
+    "guest": "以访客身份继续"
   },
   "account": {
     "label": "账户",
@@ -42,9 +46,6 @@
     "busy": "请稍候…",
     "note": "有了账户，你的房间和阅读状态会在任何设备上恢复。你用{language}聊天。",
     "signOut": "退出登录",
-    "keep": "保留这个房间",
-    "keepNote": "房间、它的消息和你的阅读状态都会保留。目前不能重置，所以请妥善保管口令。",
-    "keepBusy": "正在保存…",
     "recoveryTitle": "恢复码",
     "recoveryNote": "现在就保存这个恢复码。如果你忘记口令，它就是你回来的路。它只显示一次，之后不再显示。",
     "recoveryCopy": "复制",
@@ -72,7 +73,8 @@
     "offline": "离线",
     "notConnectedTitle": "未连接",
     "leave": "离开",
-    "more": "更多选项"
+    "more": "更多选项",
+    "invite": "邀请"
   },
   "banner": {
     "connecting": "连接中…",
@@ -135,7 +137,6 @@
     "you": "{name}（你）"
   },
   "moderation": {
-    "open": "管理",
     "title": "管理",
     "members": "谁可以发言",
     "muted": "已禁言",
@@ -175,25 +176,15 @@
     "unread": "{count} 条新消息",
     "unreadLabel": "{count} 条未读消息",
     "owner": "所有者",
-    "member": "成员"
+    "member": "成员",
+    "newChat": "新建聊天"
   },
-  "glossary": {
-    "open": "词汇表",
-    "title": "房间词汇表",
-    "readOnly": "只有房间所有者可以更改这个列表；每位成员都可以阅读。",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "正在加载…",
-    "loadFailed": "无法加载词汇表。",
-    "save": "保存",
-    "empty": "还没有术语。",
-    "openTitle": "房间自己的词，不参与翻译",
-    "hint": "这些词从不翻译。每行一个术语，最多 50 个。",
-    "saving": "正在保存…",
-    "saved": "已保存。",
-    "saveFailed": "无法保存词汇表。"
+  "information": {
+    "open": "信息",
+    "title": "信息",
+    "loadFailed": "无法加载信息。"
   },
   "settings": {
-    "open": "翻译",
     "title": "翻译",
     "loadFailed": "无法加载翻译设置。",
     "feedback": "被报告有误的翻译",

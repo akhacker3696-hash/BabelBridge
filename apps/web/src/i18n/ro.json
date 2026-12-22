@@ -10,7 +10,10 @@
     "yourLanguage": "limba ta",
     "uiLanguage": "Limba interfeței",
     "uiLanguageAuto": "Potrivește limba mea",
-    "someone": "Cineva"
+    "someone": "Cineva",
+    "theme": "Temă",
+    "themeLight": "Luminos",
+    "themeDark": "Întunecat"
   },
   "join": {
     "yourName": "Numele tău",
@@ -28,7 +31,8 @@
     "joining": "Se intră…",
     "languageNotice": "Vei citi și scrie în {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Serverul nu poate fi contactat. Verifică dacă rulează, apoi încearcă din nou."
+    "unreachable": "Serverul nu poate fi contactat. Verifică dacă rulează, apoi încearcă din nou.",
+    "guest": "Continuă ca oaspete"
   },
   "account": {
     "label": "Cont",
@@ -42,9 +46,6 @@
     "busy": "O clipă…",
     "note": "Cu un cont, camerele și starea de citire revin pe orice dispozitiv. Discuți în {language}.",
     "signOut": "Deconectare",
-    "keep": "Păstrează această cameră",
-    "keepNote": "Camera, mesajele ei și starea ta de citire rămân. Nu există resetare, așa că păstrează fraza de acces în siguranță.",
-    "keepBusy": "Se salvează…",
     "recoveryTitle": "Cod de recuperare",
     "recoveryNote": "Salvează acest cod acum. Este calea înapoi dacă uiți fraza de acces. Se arată o dată și niciodată din nou.",
     "recoveryCopy": "Copiază",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Neconectat",
     "leave": "Ieși",
-    "more": "Mai multe opțiuni"
+    "more": "Mai multe opțiuni",
+    "invite": "Invită"
   },
   "banner": {
     "connecting": "Se conectează…",
@@ -135,7 +137,6 @@
     "you": "{name} (tu)"
   },
   "moderation": {
-    "open": "Moderare",
     "title": "Moderare",
     "members": "Cine poate vorbi",
     "muted": "fără voce",
@@ -175,25 +176,15 @@
     "unread": "{count} noi",
     "unreadLabel": "{count} mesaje necitite",
     "owner": "proprietar",
-    "member": "membru"
+    "member": "membru",
+    "newChat": "Chat nou"
   },
-  "glossary": {
-    "open": "Glosar",
-    "title": "Glosarul camerei",
-    "readOnly": "Doar proprietarul camerei schimbă lista; fiecare membru o poate citi.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Se încarcă…",
-    "loadFailed": "Glosarul nu a putut fi încărcat.",
-    "save": "Salvează",
-    "empty": "Niciun termen încă.",
-    "openTitle": "Cuvintele camerei, în afara traducerii",
-    "hint": "Aceste cuvinte nu sunt niciodată traduse. Un termen pe rând, până la 50.",
-    "saving": "Se salvează…",
-    "saved": "Salvat.",
-    "saveFailed": "Glosarul nu a putut fi salvat."
+  "information": {
+    "open": "Informații",
+    "title": "Informații",
+    "loadFailed": "Informațiile nu au putut fi încărcate."
   },
   "settings": {
-    "open": "Traducere",
     "title": "Traducere",
     "loadFailed": "Setările de traducere nu au putut fi încărcate.",
     "feedback": "Traduceri raportate ca greșite",

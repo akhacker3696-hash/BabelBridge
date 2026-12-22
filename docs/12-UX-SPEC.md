@@ -83,11 +83,10 @@ card and in the room header, pins a catalog language by hand for this device (`b
 **Match my language** is the default and follows the profile again. The choice does not change the
 language you read messages in — that is still the profile language.
 
-**Recovery (6.3 follow-up).** Sign-up and "Keep this room" end on a **Recovery code** card: the code
-in monospace, a copy button, one paragraph saying it is shown once, and "I saved it" — the room does
-not open until that is pressed, because a code nobody wrote down is no code. The sign-in tab has
-"I forgot the passphrase", which asks for account name, recovery code and a new passphrase, then shows
-the replacement code through the same card.
+**Recovery (6.3 follow-up).** The web app no longer shows a recovery code card or a "forgot the
+passphrase" form: sign-up enters the app right away, and the sign-in tab has only
+the two fields. The server still keeps `POST /api/auth/recover` and the stored recovery hash for
+API clients; its behavior is unchanged in [05-SECURITY](./05-SECURITY.md).
 
 **Account panel (6.3).** Below the form, a collapsed disclosure: "Have an account? Sign in to keep
 your rooms". It opens a two-tab panel (Sign in / Create account) with Account name, Passphrase, and
@@ -101,16 +100,14 @@ your rooms". It opens a two-tab panel (Sign in / Create account) with Account na
 - Failures keep the form values. Wrong passphrase and unknown handle show the same message by design.
 - The token is still memory-only (ADR-005), so a reload lands on S1 and asks for the passphrase
   again. Rooms, history and read markers are on the server and come back on sign-in.
-- The **⋯** menu in the chat header shows **Sign out** only for an account, next to **Leave**. Sign
-  out revokes every session of that account.
+- **Sign out** is a button on the home pane (the join/create screen), not in the chat header. It
+  revokes every session of that account (or the guest token) and returns to the sign-in screen.
 - For an account, the profile editor (S4) ends with **Signed in on**: one row per live session, the
   oldest first, each showing its date, and the current one marked "this device" without a button.
   **Sign out** on another row ends that device only (FR-42). The list says "Loading…" while it
   loads and shows the server's message if it cannot.
-- A guest in a room sees **Keep this room** in the **⋯** menu instead. It opens one inline card under the header with
-  Account name and Passphrase, and keeps the room, its messages and the read state. On success the
-  button is replaced by **Sign out**; on failure the card stays with the message under the fields.
-  The two failures a user can hit are "that account name is taken" and "cannot reach the server".
+- A guest has no way to turn the guest row into an account in the web app: the **Keep this room**
+  card is gone. The server still keeps `POST /api/auth/claim` for API clients.
 
 ---
 
@@ -192,8 +189,7 @@ Rules:
   2 s). Under the name: the online people (count and name chips).
 - Right: the interface language select, the **Rooms** menu, the profile chip, and one **⋯** button
   (**More options**, translated in every catalog).
-- The **⋯** menu holds the secondary items: **New code**, **Translation**, **Moderation** (owner
-  only), **Glossary**, then **Keep this room** (guest) or **Sign out** (account), and **Leave**.
+- The **⋯** menu holds the secondary items: **Invite**, **Information** (owner only), and **Leave**.
   Esc closes it and returns focus to the button. The same inline panels open under the header as
   before.
 - The language select opens M3. Changing it takes effect for **new** messages and is announced with
@@ -237,12 +233,12 @@ No state may be represented by a disabled control with no explanation.
 | Copy | Not implemented: no bubble context menu and no "copy original"; the room code is the only copy affordance |
 | Edit (6.4) | Only on your own bubble: **Edit** opens a two-row textarea with **Save** and **Dismiss**. Save replaces the text for everyone and the meta line then shows **Edited** as a button. The reader's view updates in place; their translation may lag for a moment while the server translates the new text. A failure keeps the box open with the reason. Pressing **Edited** opens **Earlier versions** under the bubble, oldest first, each with its time — for every member, not only the author (FR-43) |
 | Delete (6.4) | Only on your own bubble, in the meta line: **Delete** then **Delete for everyone?** plus **Dismiss**. No browser dialog. On success the bubble goes for everyone; on failure the bubble stays and the red bar above the list explains why. No undo, no tombstone |
-| Glossary (6.2) | **Glossary** in the **⋯** header menu opens **Room glossary** under the header for every member: the owner gets a textarea (one term per line, **Save**), the others get read-only chips. The list is never secret, only unchangeable. A save replaces the whole list, so removing a line removes the term |
+| Glossary (6.2) | Not shown in the web app: the server keeps the room glossary API and its effect on translation, but the menu has no glossary item |
 | Long message (6.1) | Over 240 characters, the translation appears sentence by sentence: the bubble grows while the rest translates, then settles on the whole text. The next sentence replaces the previous text, never appends a duplicate, and an older partial never shortens what is already shown. If a later sentence fails, the draft is dropped: the bubble shows the original with **translation unavailable**, so nobody reads half a message as the whole one |
 | Report (6.5) | On every message that is not yours, in the meta line: **Report** opens the four reasons (**Spam**, **Abuse**, **Offensive**, **Other**) plus **Dismiss**; one press files it and the label becomes **Reported**. No browser dialog, and the author is never told |
-| Moderation (6.5) | Owner only, in the **⋯** header menu: **Moderation** opens **Who can speak** (every other member with **Mute** or **Allow to speak**) and **Reported messages** (text, reporter, reason, date). A mute takes effect for that member on their next send; the refused send shows the red bar |
+| Moderation (6.5) | Owner only, in the **⋯** header menu, inside **Information**: **Who can speak** (every other member with **Mute** or **Allow to speak**) and **Reported messages** (text, reporter, reason, date). A mute takes effect for that member on their next send; the refused send shows the red bar |
 | This is wrong (6.6) | On a translated bubble (not while the original is shown), in the meta line: **This is wrong**. One press files it and the label becomes **Thanks, reported**; a failed call shows one line of red copy and the button stays. The original and the translation both stay on screen; nothing is rewritten |
-| Translation panel (6.6) | Owner only, in the **⋯** header menu: **Translation** opens **Reports of wrong translations** (original text, translated text, reporter, language, date). There is no translator picker: DeepL is the only translator (ADR-020, 2026-12-16). The panel sits beside **Glossary**, so the owner can pin the bad word next |
+| Translation panel (6.6) | Owner only, in the **⋯** header menu, inside **Information**: **Reports of wrong translations** (original text, translated text, reporter, language, date). There is no translator picker: DeepL is the only translator (ADR-020, 2026-12-16) |
 | Muted composer (6.5) | A muted member sees one sentence in the composer's place: the owner muted them. It appears when the loaded member list already says so, and immediately after the first refused send (`MUTED`). There is then no textarea, so the app stops promising something the server will refuse; the refused bubble stays as **Not sent** with **Retry** until the mute is lifted |
 | Language change | Announced via toast, never retroactive (FR-03) |
 | Tab hidden | Presence heartbeat pauses and typing stops; messages still arrive and render in order on return. There are no read receipts |

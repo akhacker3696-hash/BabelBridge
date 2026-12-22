@@ -10,7 +10,10 @@
     "yourLanguage": "senin dilin",
     "uiLanguage": "Arayüz dili",
     "uiLanguageAuto": "Dilime uy",
-    "someone": "Biri"
+    "someone": "Biri",
+    "theme": "Tema",
+    "themeLight": "Açık",
+    "themeDark": "Koyu"
   },
   "join": {
     "yourName": "Adın",
@@ -28,7 +31,8 @@
     "joining": "Katılıyorsun…",
     "languageNotice": "{language} dilinde okuyup yazacaksın.",
     "languageSuffix": " — {name}",
-    "unreachable": "Sunucuya ulaşılamıyor. Çalıştığını kontrol et ve tekrar dene."
+    "unreachable": "Sunucuya ulaşılamıyor. Çalıştığını kontrol et ve tekrar dene.",
+    "guest": "Misafir olarak devam et"
   },
   "account": {
     "label": "Hesap",
@@ -42,9 +46,6 @@
     "busy": "Bir dakika…",
     "note": "Hesapla birlikte odaların ve okuma durumun her cihazda geri gelir. {language} dilinde sohbet edersin.",
     "signOut": "Çıkış yap",
-    "keep": "Bu odayı koru",
-    "keepNote": "Oda, mesajları ve okuma durumun kalır. Sıfırlama yok, bu yüzden parolayı iyi sakla.",
-    "keepBusy": "Kaydediliyor…",
     "recoveryTitle": "Kurtarma kodu",
     "recoveryNote": "Bu kodu şimdi kaydet. Parolayı unutursan geri dönüş yolun budur. Bir kez gösterilir, bir daha gösterilmez.",
     "recoveryCopy": "Kopyala",
@@ -72,7 +73,8 @@
     "offline": "Çevrimdışı",
     "notConnectedTitle": "Bağlı değil",
     "leave": "Ayrıl",
-    "more": "Diğer seçenekler"
+    "more": "Diğer seçenekler",
+    "invite": "Davet et"
   },
   "banner": {
     "connecting": "Bağlanıyor…",
@@ -135,7 +137,6 @@
     "you": "{name} (sen)"
   },
   "moderation": {
-    "open": "Moderasyon",
     "title": "Moderasyon",
     "members": "Kim konuşabilir",
     "muted": "susturuldu",
@@ -175,25 +176,15 @@
     "unread": "{count} yeni",
     "unreadLabel": "{count} okunmamış mesaj",
     "owner": "sahip",
-    "member": "üye"
+    "member": "üye",
+    "newChat": "Yeni sohbet"
   },
-  "glossary": {
-    "open": "Sözlük",
-    "title": "Oda sözlüğü",
-    "readOnly": "Bu listeyi yalnızca oda sahibi değiştirir; her üye okuyabilir.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Yükleniyor…",
-    "loadFailed": "Sözlük yüklenemedi.",
-    "save": "Kaydet",
-    "empty": "Henüz terim yok.",
-    "openTitle": "Odanın kendi kelimeleri, çevirinin dışında",
-    "hint": "Bu kelimeler asla çevrilmez. Her satırda bir terim, en fazla 50.",
-    "saving": "Kaydediliyor…",
-    "saved": "Kaydedildi.",
-    "saveFailed": "Sözlük kaydedilemedi."
+  "information": {
+    "open": "Bilgi",
+    "title": "Bilgi",
+    "loadFailed": "Bilgiler yüklenemedi."
   },
   "settings": {
-    "open": "Çeviri",
     "title": "Çeviri",
     "loadFailed": "Çeviri ayarları yüklenemedi.",
     "feedback": "Yanlış diye bildirilen çeviriler",

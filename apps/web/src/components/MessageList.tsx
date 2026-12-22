@@ -17,7 +17,7 @@ import {
   type TranslationDto,
 } from '@babelbridge/shared';
 import { useEffect, useRef, useState } from 'react';
-import { fill, useStrings, useUiLanguage } from '../i18n';
+import { fill, useStrings } from '../i18n';
 import { ApiError } from '../lib/api';
 import type { ChatMessage } from '../lib/chat-store';
 
@@ -241,10 +241,6 @@ function MessageBubble({
   onTranslationWrong: (messageId: string, targetLang: string) => Promise<string | null>;
 }): JSX.Element {
   const strings = useStrings();
-  const uiLanguage = useUiLanguage();
-  // The bubble carries `dir="auto"`, so CSS logical corners would follow the message
-  // text, not the interface. Pick the tail corner from the interface direction (6.11).
-  const isUiRtl = getLanguage(uiLanguage)?.dir === 'rtl';
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
   /** Edit-in-place replaces the text for everyone, so it needs its own small state (6.4). */
   const [isEditing, setIsEditing] = useState(false);
@@ -358,9 +354,9 @@ function MessageBubble({
   };
 
   return (
-    <li className={['flex flex-col gap-1', isOwn ? 'items-end' : 'items-start'].join(' ')}>
+    <li className={['flex flex-col gap-1.5', isOwn ? 'items-end' : 'items-start'].join(' ')}>
       {!isOwn && (
-        <span className="px-1 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+        <span className="ps-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
           {message.authorName}
         </span>
       )}
@@ -368,11 +364,10 @@ function MessageBubble({
       <div
         dir="auto"
         className={[
-          'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-sm shadow-sm',
-          isOwn === isUiRtl ? 'rounded-bl-md' : 'rounded-br-md',
+          'max-w-[82%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed',
           isOwn
-            ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-            : 'border border-neutral-200/80 bg-white text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100',
+            ? 'bg-neutral-900 text-neutral-50 dark:bg-neutral-100 dark:text-neutral-900'
+            : 'bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100',
           message.status === 'failed' ? 'ring-1 ring-red-400' : '',
         ].join(' ')}
       >
@@ -380,7 +375,7 @@ function MessageBubble({
       </div>
 
       {isEditing && (
-        <div className="w-full max-w-[85%] rounded-xl border border-indigo-200 bg-white p-2 dark:border-indigo-500/30 dark:bg-neutral-900">
+        <div className="w-full max-w-[85%] rounded-xl border border-neutral-300 bg-white p-2 dark:border-neutral-600/40 dark:bg-neutral-900">
           <textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -394,7 +389,7 @@ function MessageBubble({
               type="button"
               onClick={() => void saveEdit()}
               disabled={draft.trim() === '' || isSavingEdit}
-              className="rounded-full bg-indigo-600 px-2 py-0.5 font-medium text-white disabled:opacity-40 dark:bg-indigo-500"
+              className="rounded-full bg-neutral-900 px-2 py-0.5 font-medium text-white disabled:opacity-40 dark:bg-neutral-800"
             >
               {isSavingEdit ? strings.messages.editSaving : strings.messages.editSave}
             </button>
@@ -414,7 +409,7 @@ function MessageBubble({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-neutral-600 dark:text-neutral-400">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-neutral-500 dark:text-neutral-500">
         <span>{time}</span>
 
         {message.editedAt !== null && (
@@ -430,7 +425,7 @@ function MessageBubble({
 
         {/* Seen state is a fact about the readers, so it is only shown for own messages. */}
         {isOwn && seenCount > 0 && (
-          <span className="font-medium text-indigo-600 dark:text-indigo-300">
+          <span className="font-medium text-neutral-900 dark:text-neutral-400">
             {fill(strings.messages.seenBy, { count: seenCount })}
           </span>
         )}
@@ -440,7 +435,7 @@ function MessageBubble({
             type="button"
             onClick={() => setIsShowingOriginal((current) => !current)}
             aria-pressed={isShowingOriginal}
-            className="rounded-full px-1.5 py-0.5 font-medium text-indigo-600 underline underline-offset-2 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+            className="rounded-full px-1.5 py-0.5 font-medium text-neutral-900 underline underline-offset-2 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-700/10"
           >
             {isShowingOriginal ? strings.messages.hideOriginal : strings.messages.original}
           </button>
@@ -510,7 +505,7 @@ function MessageBubble({
           <button
             type="button"
             onClick={startEditing}
-            className="font-medium underline underline-offset-2 hover:text-indigo-700 dark:hover:text-indigo-300"
+            className="font-medium underline underline-offset-2 hover:text-neutral-900 dark:hover:text-neutral-400"
           >
             {strings.messages.edit}
           </button>

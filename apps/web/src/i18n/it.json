@@ -10,7 +10,10 @@
     "yourLanguage": "la tua lingua",
     "uiLanguage": "Lingua dell'interfaccia",
     "uiLanguageAuto": "Segui la mia lingua",
-    "someone": "Qualcuno"
+    "someone": "Qualcuno",
+    "theme": "Tema",
+    "themeLight": "Chiaro",
+    "themeDark": "Scuro"
   },
   "join": {
     "yourName": "Il tuo nome",
@@ -28,7 +31,8 @@
     "joining": "Entro…",
     "languageNotice": "Leggerai e scriverai in {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Impossibile raggiungere il server. Controlla che sia in esecuzione e riprova."
+    "unreachable": "Impossibile raggiungere il server. Controlla che sia in esecuzione e riprova.",
+    "guest": "Continua come ospite"
   },
   "account": {
     "label": "Account",
@@ -42,9 +46,6 @@
     "busy": "Un momento…",
     "note": "Con un account le tue stanze e lo stato di lettura tornano su ogni dispositivo. Chatti in {language}.",
     "signOut": "Esci",
-    "keep": "Conserva questa stanza",
-    "keepNote": "La stanza, i suoi messaggi e lo stato di lettura restano. Non c'è un ripristino, quindi conserva bene la passphrase.",
-    "keepBusy": "Salvo…",
     "recoveryTitle": "Codice di recupero",
     "recoveryNote": "Salva questo codice ora. È il modo per rientrare se dimentichi la passphrase. Viene mostrato una volta e mai più.",
     "recoveryCopy": "Copia",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Non connesso",
     "leave": "Esci",
-    "more": "Altre opzioni"
+    "more": "Altre opzioni",
+    "invite": "Invita"
   },
   "banner": {
     "connecting": "Connessione…",
@@ -135,7 +137,6 @@
     "you": "{name} (tu)"
   },
   "moderation": {
-    "open": "Moderazione",
     "title": "Moderazione",
     "members": "Chi può parlare",
     "muted": "silenziato",
@@ -175,25 +176,15 @@
     "unread": "{count} nuovi",
     "unreadLabel": "{count} messaggi non letti",
     "owner": "proprietario",
-    "member": "membro"
+    "member": "membro",
+    "newChat": "Nuova chat"
   },
-  "glossary": {
-    "open": "Glossario",
-    "title": "Glossario della stanza",
-    "readOnly": "Solo il proprietario della stanza cambia questo elenco; ogni membro può leggerlo.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Carico…",
-    "loadFailed": "Impossibile caricare il glossario.",
-    "save": "Salva",
-    "empty": "Ancora nessun termine.",
-    "openTitle": "Le parole della stanza, fuori dalla traduzione",
-    "hint": "Queste parole non vengono mai tradotte. Un termine per riga, fino a 50.",
-    "saving": "Salvo…",
-    "saved": "Salvato.",
-    "saveFailed": "Impossibile salvare il glossario."
+  "information": {
+    "open": "Informazioni",
+    "title": "Informazioni",
+    "loadFailed": "Impossibile caricare le informazioni."
   },
   "settings": {
-    "open": "Traduzione",
     "title": "Traduzione",
     "loadFailed": "Impossibile caricare le impostazioni di traduzione.",
     "feedback": "Traduzioni segnalate come sbagliate",

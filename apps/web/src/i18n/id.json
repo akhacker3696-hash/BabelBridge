@@ -10,7 +10,10 @@
     "yourLanguage": "bahasamu",
     "uiLanguage": "Bahasa antarmuka",
     "uiLanguageAuto": "Ikuti bahasa saya",
-    "someone": "Seseorang"
+    "someone": "Seseorang",
+    "theme": "Tema",
+    "themeLight": "Terang",
+    "themeDark": "Gelap"
   },
   "join": {
     "yourName": "Namamu",
@@ -28,7 +31,8 @@
     "joining": "Bergabung…",
     "languageNotice": "Kamu akan membaca dan menulis dalam {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Server tidak bisa dihubungi. Periksa apakah server berjalan, lalu coba lagi."
+    "unreachable": "Server tidak bisa dihubungi. Periksa apakah server berjalan, lalu coba lagi.",
+    "guest": "Lanjutkan sebagai tamu"
   },
   "account": {
     "label": "Akun",
@@ -42,9 +46,6 @@
     "busy": "Sebentar…",
     "note": "Dengan akun, ruang dan status bacamu kembali di perangkat mana pun. Kamu mengobrol dalam {language}.",
     "signOut": "Keluar",
-    "keep": "Simpan ruang ini",
-    "keepNote": "Ruang, pesannya, dan status bacamu tetap ada. Tidak ada pengaturan ulang, jadi simpan frasa sandi dengan aman.",
-    "keepBusy": "Menyimpan…",
     "recoveryTitle": "Kode pemulihan",
     "recoveryNote": "Simpan kode ini sekarang. Ini jalan kembali jika kamu lupa frasa sandi. Kode ditampilkan sekali dan tidak pernah lagi.",
     "recoveryCopy": "Salin",
@@ -72,7 +73,8 @@
     "offline": "Luring",
     "notConnectedTitle": "Tidak terhubung",
     "leave": "Keluar",
-    "more": "Opsi lainnya"
+    "more": "Opsi lainnya",
+    "invite": "Undang"
   },
   "banner": {
     "connecting": "Menghubungkan…",
@@ -135,7 +137,6 @@
     "you": "{name} (kamu)"
   },
   "moderation": {
-    "open": "Moderasi",
     "title": "Moderasi",
     "members": "Siapa yang boleh bicara",
     "muted": "dibisukan",
@@ -175,25 +176,15 @@
     "unread": "{count} baru",
     "unreadLabel": "{count} pesan belum dibaca",
     "owner": "pemilik",
-    "member": "anggota"
+    "member": "anggota",
+    "newChat": "Obrolan baru"
   },
-  "glossary": {
-    "open": "Daftar istilah",
-    "title": "Daftar istilah ruang",
-    "readOnly": "Hanya pemilik ruang yang mengubah daftar ini; setiap anggota bisa membacanya.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Memuat…",
-    "loadFailed": "Daftar istilah tidak bisa dimuat.",
-    "save": "Simpan",
-    "empty": "Belum ada istilah.",
-    "openTitle": "Kata-kata ruang ini sendiri, di luar terjemahan",
-    "hint": "Kata-kata ini tidak pernah diterjemahkan. Satu istilah per baris, sampai 50.",
-    "saving": "Menyimpan…",
-    "saved": "Tersimpan.",
-    "saveFailed": "Daftar istilah tidak bisa disimpan."
+  "information": {
+    "open": "Informasi",
+    "title": "Informasi",
+    "loadFailed": "Informasi tidak dapat dimuat."
   },
   "settings": {
-    "open": "Terjemahan",
     "title": "Terjemahan",
     "loadFailed": "Pengaturan terjemahan tidak bisa dimuat.",
     "feedback": "Terjemahan yang ditandai salah",

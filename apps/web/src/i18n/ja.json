@@ -10,7 +10,10 @@
     "yourLanguage": "あなたの言語",
     "uiLanguage": "表示言語",
     "uiLanguageAuto": "自分の言語に合わせる",
-    "someone": "誰か"
+    "someone": "誰か",
+    "theme": "テーマ",
+    "themeLight": "ライト",
+    "themeDark": "ダーク"
   },
   "join": {
     "yourName": "あなたの名前",
@@ -28,7 +31,8 @@
     "joining": "参加中…",
     "languageNotice": "{language}で読み書きします。",
     "languageSuffix": " — {name}",
-    "unreachable": "サーバーに接続できません。起動しているか確認して、もう一度試してください。"
+    "unreachable": "サーバーに接続できません。起動しているか確認して、もう一度試してください。",
+    "guest": "ゲストとして続ける"
   },
   "account": {
     "label": "アカウント",
@@ -42,9 +46,6 @@
     "busy": "少々お待ちください…",
     "note": "アカウントがあれば、どの端末でもルームと既読状態が戻ります。{language}で会話します。",
     "signOut": "サインアウト",
-    "keep": "このルームを残す",
-    "keepNote": "ルーム、メッセージ、既読状態は残ります。回復コードは一度だけ表示されます。",
-    "keepBusy": "保存中…",
     "recoveryTitle": "回復コード",
     "recoveryNote": "このコードを今すぐ保存してください。パスフレーズを忘れたときに、これで戻れます。二度と表示されません。",
     "recoveryCopy": "コピー",
@@ -72,7 +73,8 @@
     "offline": "オフライン",
     "notConnectedTitle": "未接続",
     "leave": "退出",
-    "more": "その他のオプション"
+    "more": "その他のオプション",
+    "invite": "招待"
   },
   "banner": {
     "connecting": "接続中…",
@@ -154,25 +156,15 @@
     "unread": "{count}件の新着",
     "unreadLabel": "未読{count}件",
     "owner": "オーナー",
-    "member": "メンバー"
+    "member": "メンバー",
+    "newChat": "新しいチャット"
   },
-  "glossary": {
-    "open": "用語集",
-    "title": "ルームの用語集",
-    "readOnly": "この一覧を変えられるのはルームの所有者だけです。全員が読めます。",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "読み込み中…",
-    "loadFailed": "用語集を読み込めませんでした。",
-    "save": "保存",
-    "empty": "まだ用語はありません。",
-    "openTitle": "翻訳しないルームの語",
-    "hint": "この語は翻訳されません。1 行に 1 語、最大 50 語。",
-    "saving": "保存中…",
-    "saved": "保存しました。",
-    "saveFailed": "用語集を保存できませんでした。"
+  "information": {
+    "open": "情報",
+    "title": "情報",
+    "loadFailed": "情報を読み込めませんでした。"
   },
   "settings": {
-    "open": "翻訳",
     "title": "翻訳",
     "loadFailed": "翻訳の設定を読み込めませんでした。",
     "feedback": "誤った翻訳の報告",
@@ -200,7 +192,6 @@
     "saving": "保存中…"
   },
   "moderation": {
-    "open": "モデレーション",
     "title": "モデレーション",
     "members": "発言できる人",
     "muted": "ミュート中",

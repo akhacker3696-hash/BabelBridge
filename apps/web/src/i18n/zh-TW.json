@@ -10,7 +10,10 @@
     "yourLanguage": "你的語言",
     "uiLanguage": "介面語言",
     "uiLanguageAuto": "跟隨我的語言",
-    "someone": "某人"
+    "someone": "某人",
+    "theme": "主題",
+    "themeLight": "淺色",
+    "themeDark": "深色"
   },
   "join": {
     "yourName": "你的名字",
@@ -28,7 +31,8 @@
     "joining": "正在加入…",
     "languageNotice": "你將以{language}讀寫。",
     "languageSuffix": " — {name}",
-    "unreachable": "無法連線到伺服器。請檢查它是否在執行,然後再試一次。"
+    "unreachable": "無法連線到伺服器。請檢查它是否在執行,然後再試一次。",
+    "guest": "以訪客身分繼續"
   },
   "account": {
     "label": "帳戶",
@@ -42,9 +46,6 @@
     "busy": "請稍候…",
     "note": "有了帳戶,你的房間和閱讀狀態會在任何裝置上恢復。你以{language}聊天。",
     "signOut": "登出",
-    "keep": "保留這個房間",
-    "keepNote": "房間、它的訊息和你的閱讀狀態都會保留。目前不能重設,所以請妥善保管通關語。",
-    "keepBusy": "正在儲存…",
     "recoveryTitle": "復原碼",
     "recoveryNote": "現在就儲存這個復原碼。如果你忘記通關語,它就是回來的路。它只顯示一次,之後不再顯示。",
     "recoveryCopy": "複製",
@@ -72,7 +73,8 @@
     "offline": "離線",
     "notConnectedTitle": "未連線",
     "leave": "離開",
-    "more": "更多選項"
+    "more": "更多選項",
+    "invite": "邀請"
   },
   "banner": {
     "connecting": "連線中…",
@@ -135,7 +137,6 @@
     "you": "{name}(你)"
   },
   "moderation": {
-    "open": "管理",
     "title": "管理",
     "members": "誰可以發言",
     "muted": "已禁言",
@@ -175,25 +176,15 @@
     "unread": "{count} 則新訊息",
     "unreadLabel": "{count} 則未讀訊息",
     "owner": "擁有者",
-    "member": "成員"
+    "member": "成員",
+    "newChat": "新增聊天"
   },
-  "glossary": {
-    "open": "詞彙表",
-    "title": "房間詞彙表",
-    "readOnly": "只有房間擁有者可以變更這份清單;每位成員都可以閱讀。",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "正在載入…",
-    "loadFailed": "無法載入詞彙表。",
-    "save": "儲存",
-    "empty": "還沒有詞彙。",
-    "openTitle": "房間自己的詞,不參與翻譯",
-    "hint": "這些詞從不翻譯。每行一個詞,最多 50 個。",
-    "saving": "正在儲存…",
-    "saved": "已儲存。",
-    "saveFailed": "無法儲存詞彙表。"
+  "information": {
+    "open": "資訊",
+    "title": "資訊",
+    "loadFailed": "無法載入資訊。"
   },
   "settings": {
-    "open": "翻譯",
     "title": "翻譯",
     "loadFailed": "無法載入翻譯設定。",
     "feedback": "被回報有誤的翻譯",

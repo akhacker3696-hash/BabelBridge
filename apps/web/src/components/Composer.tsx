@@ -139,7 +139,7 @@ export function Composer({ roomId, user, isMuted }: Props): JSX.Element {
 
   if (isMuted || mutedNow) {
     return (
-      <div className="border-t border-indigo-100/80 bg-neutral-50 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-950">
         <p role="status" className="mx-auto max-w-2xl text-center text-xs text-neutral-700 dark:text-neutral-300">
           {strings.composer.muted}
         </p>
@@ -148,7 +148,7 @@ export function Composer({ roomId, user, isMuted }: Props): JSX.Element {
   }
 
   return (
-    <div className="border-t border-indigo-100/80 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="border-t border-neutral-200 bg-white px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 dark:border-neutral-800 dark:bg-neutral-950">
       <div className="mx-auto max-w-2xl">
         <div className="flex items-end gap-2">
           {/* `dir=auto`: caret and alignment follow what is typed, not the UI language. */}
@@ -165,19 +165,19 @@ export function Composer({ roomId, user, isMuted }: Props): JSX.Element {
             onBlur={stopTyping}
             placeholder={fill(strings.composer.placeholder, { language: nativeLanguage })}
             aria-label={fill(strings.composer.label, { language: nativeLanguage })}
-            className="max-h-40 flex-1 resize-none rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-neutral-700 dark:bg-neutral-950"
+            className="max-h-40 flex-1 resize-none rounded-md border border-neutral-300 bg-white px-3 py-2.5 text-sm outline-none transition-colors focus:border-neutral-900 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-neutral-400"
           />
           <button
             type="button"
             onClick={send}
             disabled={!canSend}
-            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-30 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
           >
             {strings.composer.send}
           </button>
         </div>
 
-        <div className="mt-1 flex items-center justify-between text-[11px] text-neutral-600 dark:text-neutral-400">
+        <div className="mt-1.5 flex items-center justify-between text-[11px] text-neutral-400 dark:text-neutral-500">
           <span>
             {isOverLimit
               ? fill(strings.composer.tooLong, { max: MAX_MESSAGE_LENGTH })
@@ -185,7 +185,8 @@ export function Composer({ roomId, user, isMuted }: Props): JSX.Element {
                 ? fill(strings.composer.counter, { used: text.length, max: MAX_MESSAGE_LENGTH })
                 : ''}
           </span>
-          <span>{strings.composer.hint}</span>
+          {/* A phone has no Shift+Enter key, so the hint is desktop only. */}
+          <span className="hidden sm:inline">{strings.composer.hint}</span>
         </div>
       </div>
     </div>

@@ -30,20 +30,26 @@ const UNTHROTTLED = {
   uploadThroughput: -1,
 } as const;
 
-async function openJoinScreen(page: Page): Promise<void> {
+async function enterAsGuest(page: Page, name: string, language: string): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'SignBridge' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('You read and write in').selectOption(language);
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
+  await expect(page.locator('aside')).toBeVisible();
 }
 
 async function createRoom(page: Page, name: string, language: string): Promise<string> {
-  await openJoinScreen(page);
-  await page.getByLabel('Your name').fill(name);
-  await page.getByLabel('You read and write in').selectOption(language);
+  await enterAsGuest(page, name, language);
   await page.getByRole('button', { name: 'Create a room' }).click();
   await page.getByLabel('Room name').fill(ROOM_NAME);
   await page.getByRole('button', { name: 'Create and join' }).click();
   await expect(page.getByRole('heading', { name: ROOM_NAME })).toBeVisible();
 
+  // The room code lives in the Invite panel, not in the header.
+  await page.locator('header details summary').first().click();
+  await page.getByRole('button', { name: 'Invite' }).click();
   const code = page.locator('header').getByText(/^[A-Z0-9]{8}$/).first();
   await expect(code).toBeVisible();
   return (await code.innerText()).trim();
@@ -55,11 +61,10 @@ async function joinRoomWithCode(
   language: string,
   code: string,
 ): Promise<void> {
-  await openJoinScreen(page);
-  await page.getByLabel('Your name').fill(name);
-  await page.getByLabel('You read and write in').selectOption(language);
-  await page.getByLabel('Room code').fill(code);
-  await page.getByRole('button', { name: 'Join room' }).click();
+  await enterAsGuest(page, name, language);
+  // The workspace UI follows the guest's language, so target the pane by shape, not copy.
+  await page.locator('main input').fill(code);
+  await page.locator('main button[type="submit"]').click();
   await expect(page.getByRole('heading', { name: ROOM_NAME })).toBeVisible();
 }
 

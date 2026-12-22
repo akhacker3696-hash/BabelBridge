@@ -10,7 +10,10 @@
     "yourLanguage": "ditt språk",
     "uiLanguage": "Språk i grensesnittet",
     "uiLanguageAuto": "Følg språket mitt",
-    "someone": "Noen"
+    "someone": "Noen",
+    "theme": "Tema",
+    "themeLight": "Lys",
+    "themeDark": "Mørk"
   },
   "join": {
     "yourName": "Navnet ditt",
@@ -28,7 +31,8 @@
     "joining": "Blir med…",
     "languageNotice": "Du kommer til å lese og skrive på {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Serveren kan ikke nås. Sjekk at den kjører, og prøv igjen."
+    "unreachable": "Serveren kan ikke nås. Sjekk at den kjører, og prøv igjen.",
+    "guest": "Fortsett som gjest"
   },
   "account": {
     "label": "Konto",
@@ -42,9 +46,6 @@
     "busy": "Et øyeblikk…",
     "note": "Med en konto kommer rommene og lesestatusen tilbake på alle enheter. Du chatter på {language}.",
     "signOut": "Logg ut",
-    "keep": "Behold dette rommet",
-    "keepNote": "Rommet, meldingene og lesestatusen blir værende. Det finnes ingen tilbakestilling, så oppbevar passfrasen trygt.",
-    "keepBusy": "Lagrer…",
     "recoveryTitle": "Gjenopprettingskode",
     "recoveryNote": "Lagre denne koden nå. Den er veien tilbake hvis du glemmer passfrasen. Den vises én gang og aldri igjen.",
     "recoveryCopy": "Kopier",
@@ -72,7 +73,8 @@
     "offline": "Frakoblet",
     "notConnectedTitle": "Ikke tilkoblet",
     "leave": "Forlat",
-    "more": "Flere alternativer"
+    "more": "Flere alternativer",
+    "invite": "Inviter"
   },
   "banner": {
     "connecting": "Kobler til…",
@@ -135,7 +137,6 @@
     "you": "{name} (deg)"
   },
   "moderation": {
-    "open": "Moderering",
     "title": "Moderering",
     "members": "Hvem som får snakke",
     "muted": "dempet",
@@ -175,25 +176,15 @@
     "unread": "{count} nye",
     "unreadLabel": "{count} uleste meldinger",
     "owner": "eier",
-    "member": "medlem"
+    "member": "medlem",
+    "newChat": "Ny chat"
   },
-  "glossary": {
-    "open": "Ordliste",
-    "title": "Rommets ordliste",
-    "readOnly": "Bare rommets eier endrer listen; hvert medlem kan lese den.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Laster…",
-    "loadFailed": "Ordlisten kunne ikke lastes.",
-    "save": "Lagre",
-    "empty": "Ingen begreper ennå.",
-    "openTitle": "Rommets egne ord, utenfor oversettelsen",
-    "hint": "Disse ordene oversettes aldri. Ett begrep per linje, opptil 50.",
-    "saving": "Lagrer…",
-    "saved": "Lagret.",
-    "saveFailed": "Ordlisten kunne ikke lagres."
+  "information": {
+    "open": "Informasjon",
+    "title": "Informasjon",
+    "loadFailed": "Kunne ikke laste inn informasjonen."
   },
   "settings": {
-    "open": "Oversettelse",
     "title": "Oversettelse",
     "loadFailed": "Oversettelsesinnstillingene kunne ikke lastes.",
     "feedback": "Oversettelser rapportert som feil",

@@ -1,23 +1,31 @@
 @import 'tailwindcss';
 
-/* Design tokens from docs/12-UX-SPEC.md §10. */
+/* `dark:` follows the `dark` class on <html>, which the theme toggle sets (lib/theme.ts),
+   not the operating system alone, so the user can override the system setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Neutral, quiet design tokens: paper canvas, ink text, no decorative accent colour. */
 @theme {
   --color-surface: #ffffff;
-  --color-canvas: #f5f6fb;
-  --color-ink: #0c0a09;
-  --color-muted: #57534e;
-  --color-accent: #4f46e5;
-  --color-accent-soft: #eef2ff;
-  --color-accent-ink: #3730a3;
-  --color-mint: #ecfdf5;
-  --color-warn: #b45309;
+  --color-canvas: #f7f6f3;
+  --color-ink: #191919;
+  --color-muted: #6b6b6b;
+  --color-accent: #191919;
+  --color-accent-soft: #efeeea;
+  --color-accent-ink: #191919;
+  --color-mint: #f1f5f0;
+  --color-warn: #92400e;
   --color-danger: #b91c1c;
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-synthesis-weight: none;
   text-rendering: optimizeLegibility;
+}
+
+:root.dark {
+  color-scheme: dark;
 }
 
 body {
@@ -27,18 +35,17 @@ body {
   font-family:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     'Noto Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background-color: #0b0a12;
-    color: #fafaf9;
-  }
+:root.dark body {
+  background-color: #141414;
+  color: #f2f2f0;
 }
 
 ::selection {
-  background-color: #c7d2fe;
-  color: #1e1b4b;
+  background-color: #d6d4cf;
+  color: #191919;
 }
 
 /* Never remove a focus ring without replacing it (NFR-07). */

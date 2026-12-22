@@ -12,7 +12,6 @@ import type {
   MessagePageDto,
   ProviderPreference,
   ReportReason,
-  RoomGlossaryDto,
   RoomReportsDto,
   RoomMembersDto,
   RoomSettingsDto,
@@ -90,23 +89,6 @@ export function signUp(input: {
   language: string;
 }): Promise<AccountSessionDto> {
   return request<AccountSessionDto>('/api/auth/sign-up', { method: 'POST', body: input });
-}
-
-/** Forgot the passphrase. The recovery code is spent and a new one comes back. */
-export function recoverAccount(input: {
-  handle: string;
-  recoveryCode: string;
-  newPassphrase: string;
-}): Promise<AccountSessionDto> {
-  return request<AccountSessionDto>('/api/auth/recover', { method: 'POST', body: input });
-}
-
-/** Adds credentials to the caller's guest row, so the current room and history stay. */
-export function claimAccount(
-  token: string,
-  input: { handle: string; passphrase: string },
-): Promise<AccountSessionDto> {
-  return request<AccountSessionDto>('/api/auth/claim', { method: 'POST', token, body: input });
 }
 
 /** The account's live sign-ins, newest first, with the current one marked. */
@@ -211,20 +193,6 @@ export async function reportMessage(
 /** Owner only: every flag in the room, newest first (FR-45). */
 export function fetchReports(token: string, roomId: string): Promise<RoomReportsDto> {
   return request(`/api/rooms/${roomId}/reports`, { token });
-}
-
-/** The room's own words, which are never translated (FR-44). */
-export function fetchGlossary(token: string, roomId: string): Promise<RoomGlossaryDto> {
-  return request(`/api/rooms/${roomId}/glossary`, { token });
-}
-
-/** Owner only: the whole list replaces what the room had (FR-44). */
-export function saveGlossary(
-  token: string,
-  roomId: string,
-  terms: readonly string[],
-): Promise<RoomGlossaryDto> {
-  return request(`/api/rooms/${roomId}/glossary`, { token, method: 'PUT', body: { terms } });
 }
 
 /** The room's translator for new messages; members read the choice (Phase 6.6). */

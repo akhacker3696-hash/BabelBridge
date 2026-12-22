@@ -10,7 +10,10 @@
     "yourLanguage": "jouw taal",
     "uiLanguage": "Taal van de interface",
     "uiLanguageAuto": "Mijn taal volgen",
-    "someone": "Iemand"
+    "someone": "Iemand",
+    "theme": "Thema",
+    "themeLight": "Licht",
+    "themeDark": "Donker"
   },
   "join": {
     "yourName": "Je naam",
@@ -28,7 +31,8 @@
     "joining": "Deelnemen…",
     "languageNotice": "Je leest en schrijft in {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "De server is niet bereikbaar. Controleer of hij draait en probeer het opnieuw."
+    "unreachable": "De server is niet bereikbaar. Controleer of hij draait en probeer het opnieuw.",
+    "guest": "Doorgaan als gast"
   },
   "account": {
     "label": "Account",
@@ -42,9 +46,6 @@
     "busy": "Een moment…",
     "note": "Met een account komen je kamers en je leesstatus terug op elk apparaat. Je chat in {language}.",
     "signOut": "Afmelden",
-    "keep": "Deze kamer bewaren",
-    "keepNote": "De kamer, de berichten en je leesstatus blijven. Er is geen herstel, dus bewaar de wachtwoordzin goed.",
-    "keepBusy": "Opslaan…",
     "recoveryTitle": "Herstelcode",
     "recoveryNote": "Bewaar deze code nu. Het is de weg terug als je de wachtwoordzin vergeet. Hij wordt één keer getoond en nooit meer.",
     "recoveryCopy": "Kopiëren",
@@ -72,7 +73,8 @@
     "offline": "Offline",
     "notConnectedTitle": "Niet verbonden",
     "leave": "Vertrekken",
-    "more": "Meer opties"
+    "more": "Meer opties",
+    "invite": "Uitnodigen"
   },
   "banner": {
     "connecting": "Verbinden…",
@@ -135,7 +137,6 @@
     "you": "{name} (jij)"
   },
   "moderation": {
-    "open": "Moderatie",
     "title": "Moderatie",
     "members": "Wie mag spreken",
     "muted": "gedempt",
@@ -175,25 +176,15 @@
     "unread": "{count} nieuw",
     "unreadLabel": "{count} ongelezen berichten",
     "owner": "eigenaar",
-    "member": "lid"
+    "member": "lid",
+    "newChat": "Nieuwe chat"
   },
-  "glossary": {
-    "open": "Woordenlijst",
-    "title": "Woordenlijst van de kamer",
-    "readOnly": "Alleen de kamereigenaar wijzigt deze lijst; elk lid kan hem lezen.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Laden…",
-    "loadFailed": "De woordenlijst kon niet worden geladen.",
-    "save": "Opslaan",
-    "empty": "Nog geen termen.",
-    "openTitle": "De eigen woorden van de kamer, buiten de vertaling",
-    "hint": "Deze woorden worden nooit vertaald. Eén term per regel, tot 50.",
-    "saving": "Opslaan…",
-    "saved": "Opgeslagen.",
-    "saveFailed": "De woordenlijst kon niet worden opgeslagen."
+  "information": {
+    "open": "Informatie",
+    "title": "Informatie",
+    "loadFailed": "De informatie kon niet worden geladen."
   },
   "settings": {
-    "open": "Vertaling",
     "title": "Vertaling",
     "loadFailed": "De vertaalinstellingen konden niet worden geladen.",
     "feedback": "Als fout gemelde vertalingen",

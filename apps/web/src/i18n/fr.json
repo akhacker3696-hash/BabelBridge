@@ -10,7 +10,10 @@
     "yourLanguage": "votre langue",
     "uiLanguage": "Langue de l'interface",
     "uiLanguageAuto": "Suivre ma langue",
-    "someone": "Quelqu'un"
+    "someone": "Quelqu'un",
+    "theme": "Thème",
+    "themeLight": "Clair",
+    "themeDark": "Sombre"
   },
   "join": {
     "yourName": "Votre nom",
@@ -28,7 +31,8 @@
     "joining": "Connexion…",
     "languageNotice": "Vous lirez et écrirez en {language}.",
     "languageSuffix": " — {name}",
-    "unreachable": "Impossible de joindre le serveur. Vérifiez qu'il tourne, puis réessayez."
+    "unreachable": "Impossible de joindre le serveur. Vérifiez qu'il tourne, puis réessayez.",
+    "guest": "Continuer en invité"
   },
   "account": {
     "label": "Compte",
@@ -42,9 +46,6 @@
     "busy": "Un instant…",
     "note": "Avec un compte, vos salles et vos lectures reviennent sur tout appareil. Vous discutez en {language}.",
     "signOut": "Se déconnecter",
-    "keep": "Garder cette salle",
-    "keepNote": "La salle, ses messages et vos lectures restent. Il n'y a pas de réinitialisation : gardez la phrase secrète.",
-    "keepBusy": "Enregistrement…",
     "recoveryTitle": "Code de récupération",
     "recoveryNote": "Notez ce code maintenant. C'est le moyen de revenir si vous oubliez la phrase secrète. Il s'affiche une seule fois.",
     "recoveryCopy": "Copier",
@@ -72,7 +73,8 @@
     "offline": "Hors ligne",
     "notConnectedTitle": "Non connecté",
     "leave": "Quitter",
-    "more": "Plus d’options"
+    "more": "Plus d’options",
+    "invite": "Inviter"
   },
   "banner": {
     "connecting": "Connexion…",
@@ -135,7 +137,6 @@
     "you": "{name} (vous)"
   },
   "moderation": {
-    "open": "Modération",
     "title": "Modération",
     "members": "Qui peut parler",
     "muted": "réduit au silence",
@@ -175,25 +176,15 @@
     "unread": "{count} nouveau(x)",
     "unreadLabel": "{count} messages non lus",
     "owner": "propriétaire",
-    "member": "membre"
+    "member": "membre",
+    "newChat": "Nouvelle discussion"
   },
-  "glossary": {
-    "open": "Glossaire",
-    "title": "Glossaire de la salle",
-    "readOnly": "Seul le propriétaire change cette liste ; chaque membre peut la lire.",
-    "placeholder": "BabelBridge\nZephyr",
-    "loading": "Chargement…",
-    "loadFailed": "Impossible de charger le glossaire.",
-    "save": "Enregistrer",
-    "empty": "Pas encore de terme.",
-    "openTitle": "Les mots propres à la salle, hors traduction",
-    "hint": "Ces mots ne sont jamais traduits. Un terme par ligne, 50 au maximum.",
-    "saving": "Enregistrement…",
-    "saved": "Enregistré.",
-    "saveFailed": "Impossible d'enregistrer le glossaire."
+  "information": {
+    "open": "Informations",
+    "title": "Informations",
+    "loadFailed": "Impossible de charger les informations."
   },
   "settings": {
-    "open": "Traduction",
     "title": "Traduction",
     "loadFailed": "Impossible de charger les réglages de traduction.",
     "feedback": "Traductions signalées comme fausses",
